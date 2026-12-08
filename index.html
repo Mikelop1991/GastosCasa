@@ -504,7 +504,7 @@ async function sincronizar(mostrar) {
     S.gastos = j.gastos.map(deFila);
     S.pend.forEach(aplicarLocal);   // lo apuntado mientras se descargaban los datos
     store.set('cache', Object.assign({ gastos: j.gastos, hora: j.hora }, { version: j.version, t: j.t }));
-    S.ultimaSync = new Date(); S.online = true;
+    S.ultimaSync = new Date(); S.online = true; guardarCopiaLocal();
     if (!S.rechazo) { S.error = null; store.set('error', null); }   // el aviso de un rechazo se queda en Ajustes
     if (mostrar) toast('Datos al día');
     if (igual && !mostrar) pintarEstado(); else render();   // sin cambios no se repinta: no molesta si está escribiendo
@@ -534,6 +534,15 @@ function aplicarLocal(op) {
   if (op.accion === 'crear') S.gastos.push(Object.assign({ _local: true }, op.gasto));
   if (op.accion === 'editar') S.gastos = S.gastos.map(x => x.id === op.gasto.id ? Object.assign({ _local: true }, op.gasto) : x);
   if (op.accion === 'borrar') S.gastos = S.gastos.filter(x => x.id !== op.id);
+}
+function guardarCopiaLocal() {
+  if(S.demo || !S.cfg || !S.online || S.pend.length || !S.ultimaSync) return;
+  const key='copias.'+S.cfg.url; const hoy=hoyISO(); const copias=store.get(key,[]);
+  if(copias[0]?.fecha===hoy) return;
+  store.set(key,[{fecha:hoy,gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))},...copias].slice(0,7));
+}
+function descargarCopia(copia) {
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(copia,null,2)],{type:'application/json'})); a.download='GastosCasa-'+copia.fecha+'.json'; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
 }
 function encolar(op) {
   aplicarLocal(op);
@@ -1196,7 +1205,7 @@ function abrirHoja(o) {
     sh.querySelector('#fOk').onclick = () => guardar();
     const del = sh.querySelector('#fDel');
     if (del) del.onclick = () => {
-      if (del.dataset.seguro) { encolar({ accion: 'borrar', id: ed.id }); cerrarHoja(); toast('Apunte borrado'); render(); return; }
+      if (del.dataset.seguro) { S.borrado = {...ed}; encolar({ accion: 'borrar', id: ed.id }); cerrarHoja(); toast('Apunte borrado. Puedes deshacerlo en Ajustes.'); render(); return; }
       del.dataset.seguro = '1'; del.textContent = '¿Seguro? Toca otra vez para borrarlo';
       del.style.background = 'var(--stamp)'; del.style.color = '#fff';
       setTimeout(() => { if (del.isConnected) { delete del.dataset.seguro; del.textContent = 'Borrar este apunte'; del.style.background = ''; del.style.color = ''; } }, 6000);
@@ -1322,6 +1331,7 @@ function vAjustes() {
       <div class="seg"><button type="button" class="btn go" id="aSave">Guardar y actualizar</button><button type="button" class="btn" id="aSync">Actualizar ahora</button></div>
       <p class="small muted" style="margin:0">${S.ultimaSync ? 'Última actualización: ' + S.ultimaSync.toLocaleString('es-ES') : ''}${S.pend.length ? ' · ' + S.pend.length + ' cambios por enviar' : ''}</p>
     </section>
+    <section class="panel"><h3>Seguridad y copias</h3><p class="small muted">Hasta siete copias diarias locales de los datos sincronizados. Descarga una para guardarla fuera del dispositivo. No incluyen la clave de conexión.</p><button class="btn" id="copiaAhora">Descargar datos actuales</button>${(S.cfg?store.get("copias."+S.cfg.url,[]):[]).map((c,i)=>`<button class="btn" data-copia="${i}">Copia del ${esc(c.fecha)}</button>`).join("")}${S.borrado?`<button class="btn" id="deshacerBorrado">Recuperar último gasto borrado (${eur(S.borrado.importe)} €)</button>`:""}</section>
     <section class="panel"><h3>Tamaño de letra</h3>
       <div class="seg" role="group" aria-label="Tamaño de letra">${[['normal', 'Normal'], ['grande', 'Grande'], ['xgrande', 'Muy grande']].map(([k, t]) => `<button type="button" class="${store.get('letra', 'normal') === k ? 'on' : ''}" data-letra="${k}">${t}</button>`).join('')}</div>
       <p class="small muted" style="margin:0">Se guarda en este aparato.</p>
@@ -1336,6 +1346,9 @@ function vAjustes() {
     sincronizar(true).then(() => { if (S.tab === 'ajustes') vAjustes(); });
   };
   $('#aSync').onclick = () => sincronizar(true);
+  $('#copiaAhora').onclick=()=>descargarCopia({fecha:hoyISO(),gastos:S.gastos,pendientes:S.pend});
+  $('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url,[])[+b.dataset.copia]));
+  if($('#deshacerBorrado')) $('#deshacerBorrado').onclick=()=>{const g=S.borrado; if(!g||S.gastos.some(x=>x.id===g.id))return; S.borrado=null; encolar({accion:'crear',gasto:{id:'G'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),fecha:g.fecha,categoria:g.categoria,importe:g.importe,nota:g.nota}});toast('Recuperación pendiente de sincronizar');render();};
 }
 
 /* ====================== arranque ====================== */
