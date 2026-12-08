@@ -604,7 +604,7 @@ function guilloche() {
 function cabecera() {
   const ym = S.mes, y = ym.slice(0, 4);
   $('#mesTxt').textContent = nombreMes(ym);
-  $('#mNext').disabled = ym >= mesHoy();
+  $('#mNext').disabled = false;
   const t = suma(delMes(ym));
   const [e, c] = eur(t).split(',');
   $('#totalTxt').innerHTML = `${e}<small>,${c} €</small>`;
@@ -699,19 +699,19 @@ function enlazarBuscador(y) {
   $('#bX').onclick = () => { S.busca = ''; q.value = ''; $('#bX').hidden = true; pintarBusqueda(y); q.focus(); };
   pintarBusqueda(y);
 }
-const listaAnios = () => [...new Set(S.gastos.map(g => g.fecha.slice(0, 4)).concat([mesHoy().slice(0, 4)]))].sort();
+const listaAnios = () => [...new Set(S.gastos.map(g => g.fecha.slice(0, 4)).concat([mesHoy().slice(0, 4), S.mes.slice(0, 4)]))].sort();
 const segAnios = (sel) => `<div class="seg" role="group" aria-label="Año">${listaAnios().map(a => `<button type="button" data-y="${a}" class="${a === sel ? 'on' : ''}">${a}</button>`).join('')}<button type="button" data-y="todos" class="${sel === 'todos' ? 'on' : ''}">Todos</button></div>`;
 function enlazarAnios() {
   $$('[data-y]').forEach(b => b.onclick = () => {
     const a = b.dataset.y;
     if (a === 'todos') { S.vista = 'todos'; return vAnio(); }
-    S.vista = 'anio'; S.mes = a === mesHoy().slice(0, 4) ? mesHoy() : a + '-12'; render();
+    S.vista = 'anio'; S.mes = a === mesHoy().slice(0, 4) ? mesHoy() : a + (a > mesHoy().slice(0, 4) ? '-01' : '-12'); render();
   });
 }
 function vAnio() {
   if (S.vista === 'todos') return vTodos();
   const y = S.mes.slice(0, 4);
-  const anios = [...new Set(S.gastos.map(g => g.fecha.slice(0, 4)).concat([mesHoy().slice(0, 4)]))].sort();
+  const anios = [...new Set(S.gastos.map(g => g.fecha.slice(0, 4)).concat([mesHoy().slice(0, 4), S.mes.slice(0, 4)]))].sort();
   const tm = Array.from({ length: 12 }, (_, i) => suma(delMes(`${y}-${pad(i + 1)}`)));
   const tot = Math.round(tm.reduce((a, b) => a + b, 0) * 100) / 100;
   const conGasto = tm.filter(x => x > 0);
@@ -754,7 +754,7 @@ function vAnio() {
     <section class="panel" id="pdfPanel"></section>
   </div>`;
   enlazarAnios();
-  $$('[data-m]').forEach(b => b.onclick = () => { S.mes = `${y}-${pad(+b.dataset.m + 1)}`; if (S.mes > mesHoy()) S.mes = mesHoy(); irA('libreta'); });
+  $$('[data-m]').forEach(b => b.onclick = () => { S.mes = `${y}-${pad(+b.dataset.m + 1)}`; irA('libreta'); });
   enlazarBuscador(y);
   $$('[data-bc]').forEach(b => { const ir = () => { S.busca = b.dataset.bc; vAnio(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; b.onclick = ir; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } }; });
   const fijar = (d, h) => { S.xlDesde = Math.min(d, h); S.xlHasta = Math.max(d, h); vAnio(); };
@@ -1157,7 +1157,7 @@ function abrirHoja(o) {
           <div class="chips">
             <button type="button" class="chip ${st.fecha === hoyISO() ? 'on' : ''}" data-f="${hoyISO()}">Hoy</button>
             <button type="button" class="chip ${st.fecha === ayer ? 'on' : ''}" data-f="${ayer}">Ayer</button>
-            <input type="date" id="fFecha" value="${st.fecha}" max="${hoyISO()}" style="width:auto;flex:1;min-width:150px" aria-label="Otro día">
+            <input type="date" id="fFecha" value="${st.fecha}" style="width:auto;flex:1;min-width:150px" aria-label="Otro día">
           </div>
         </div>
         <div class="field"><label for="fNota">Nota <span class="muted small">(si hace falta)</span></label>
@@ -1338,7 +1338,7 @@ function vAjustes() {
 /* ====================== arranque ====================== */
 $$('nav.tabs button').forEach(b => b.onclick = () => irA(b.dataset.tab));
 $('#mPrev').onclick = () => { S.mes = mover(S.mes, -1); transicion(render, 'atras'); };
-$('#mNext').onclick = () => { if (S.mes < mesHoy()) { S.mes = mover(S.mes, 1); transicion(render, 'adelante'); } };
+$('#mNext').onclick = () => { S.mes = mover(S.mes, 1); transicion(render, 'adelante'); };
 $('#syncPill').onclick = () => S.demo ? toast('Versión de prueba: no se conecta a Google.') : (S.cfg && !S.error ? sincronizar(true) : irA('ajustes'));
 window.addEventListener('online', () => sincronizar());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
