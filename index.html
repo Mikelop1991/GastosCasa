@@ -681,12 +681,27 @@ function vApuntar() {
 }
 
 /* ---- El mes ---- */
+function panelInteligente(ym) {
+  const arr=delMes(ym), total=suma(arr), prev=delMes(mover(ym,-1));
+  const pendientes=ym>=mesHoy()?faltan(ym).filter(g=>g.importe>0):[];
+  const clave=g=>g.categoria+'|'+g.nota.trim().toLowerCase();
+  const grupos=new Map();
+  arr.filter(g=>g.nota.trim()&&g.importe>0).forEach(g=>{const k=clave(g); grupos.set(k,(grupos.get(k)||[]).concat(g));});
+  const subidas=[];
+  grupos.forEach((gs,k)=>{const antes=prev.filter(g=>clave(g)===k&&g.importe>0);if(gs.length!==1||antes.length!==1)return;const g=gs[0],p=antes[0],dif=g.importe-p.importe;if(dif>=1&&dif/p.importe>=.05)subidas.push({g,p,dif});});
+  return `<section class="panel"><h3>${ym<mesHoy()?'Resumen mensual':'Previsión de cierre'}</h3>
+    <div class="cifras"><div class="cifra"><b>${eur(total)} €</b><span>Registrado</span></div><div class="cifra"><b>${eur(suma(prev))} €</b><span>Mes anterior</span></div>${ym>=mesHoy()?`<div class="cifra"><b>${eur(suma(pendientes))} €</b><span>Habituales pendientes</span></div><div class="cifra"><b>${eur(total+suma(pendientes))} €</b><span>Previsión parcial</span></div>`:''}</div>
+    <p class="small muted">${ym>=mesHoy()?'Estimación basada en apuntes habituales de los tres meses anteriores. No incluye gastos imprevistos.':'Resumen de los gastos registrados, sin bloquear correcciones.'}</p>
+    <h3>Posibles subidas de precios</h3>${subidas.length?subidas.map(({g,p,dif})=>`<div><b>${esc(g.nota)}</b> · ${eur(p.importe)} € → ${eur(g.importe)} € <span class="dif up">+${Math.round(dif/p.importe*100)} %</span></div>`).join(''):'<p class="small muted">Sin subidas detectadas en apuntes comparables con nota.</p>'}
+    <h3>Próximos gastos habituales</h3>${pendientes.length?pendientes.map(g=>`<div>${esc(CAT[g.categoria]?.n||g.categoria)} · ${esc(g.nota)} · ${eur(g.importe)} € <span class="small muted">día orientativo ${Math.min(+g.fecha.slice(8,10),new Date(+ym.slice(0,4),+ym.slice(5),0).getDate())}</span></div>`).join(''):'<p class="small muted">No hay habituales pendientes estimados.</p>'}</section>`;
+}
 function vLibreta() {
   const ym = S.mes, arr = delMes(ym), tot = suma(arr);
   const porCat = CATS.map(c => [c, suma(arr.filter(g => g.categoria === c.k))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   const max = porCat.length ? porCat[0][1] : 1;
   $('#app').innerHTML = `<div class="view two">
     ${htmlLibreta(ym)}
+    ${panelInteligente(ym)}
     <section class="panel"><div class="panel-head"><h3>Por concepto</h3><span class="small muted">${nombreMes(ym)}</span></div>
       ${porCat.length ? `<div class="barras">${porCat.map(([c, v]) => `<div class="barra"><span>${c.n}</span><b class="num">${eur(v)} €</b><div class="t"><i style="width:${(v / max * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>
       <p class="small muted" style="margin:0">El mayor gasto es ${porCat[0][0].n.toLowerCase()}: ${Math.round(porCat[0][1] / tot * 100)} % del mes.</p>` : '<p class="muted" style="margin:0">Nada que sumar todavía.</p>'}
