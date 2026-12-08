@@ -337,9 +337,10 @@ html[data-vt="atras"]::view-transition-new(contenido) { animation-name: vt-entra
     </div>
     <div class="mesnav">
       <button type="button" id="mPrev" aria-label="Mes anterior">‹</button>
-      <div class="mes" id="mesTxt"></div>
+      <div class="mes" id="mesTxt" role="button" tabindex="0" aria-label="Elegir mes y año" style="cursor:pointer;text-decoration:underline;text-underline-offset:4px"></div>
       <button type="button" id="mNext" aria-label="Mes siguiente">›</button>
     </div>
+    <button type="button" class="sync" id="mHoy" style="justify-self:start" hidden>Volver al mes actual</button>
     <div class="total num" id="totalTxt"></div>
     <div class="vs" id="vsTxt"></div>
   </div>
@@ -605,6 +606,8 @@ function cabecera() {
   const ym = S.mes, y = ym.slice(0, 4);
   $('#mesTxt').textContent = nombreMes(ym);
   $('#mNext').disabled = false;
+  $('#mHoy').hidden = ym === mesHoy();
+  $('#mHoy').style.display = ym === mesHoy() ? 'none' : 'inline-flex';
   const t = suma(delMes(ym));
   const [e, c] = eur(t).split(',');
   $('#totalTxt').innerHTML = `${e}<small>,${c} €</small>`;
@@ -1337,6 +1340,14 @@ function vAjustes() {
 
 /* ====================== arranque ====================== */
 $$('nav.tabs button').forEach(b => b.onclick = () => irA(b.dataset.tab));
+$('#mHoy').onclick = () => { S.mes = mesHoy(); render(); };
+$('#mesTxt').onclick = () => {
+  const d = document.createElement('dialog');
+  d.style.cssText = 'background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:20px;max-width:90vw';
+  d.innerHTML = `<form method="dialog" class="field"><h3>Elegir periodo</h3><label>Mes y año <input type="month" required value="${esc(S.mes)}" id="elegirMes"></label><button class="btn go" value="ok">Ir al mes</button><button class="btn" value="cancel" formnovalidate>Cancelar</button></form>`;
+  document.body.append(d); d.addEventListener('close', () => { const m=d.querySelector('input').value; if(d.returnValue==='ok' && /^\\d{4}-(0[1-9]|1[0-2])$/.test(m)){ S.mes=m; render(); } d.remove(); }); d.showModal();
+};
+$('#mesTxt').onkeydown = e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#mesTxt').click();} };
 $('#mPrev').onclick = () => { S.mes = mover(S.mes, -1); transicion(render, 'atras'); };
 $('#mNext').onclick = () => { S.mes = mover(S.mes, 1); transicion(render, 'adelante'); };
 $('#syncPill').onclick = () => S.demo ? toast('Versión de prueba: no se conecta a Google.') : (S.cfg && !S.error ? sincronizar(true) : irA('ajustes'));
