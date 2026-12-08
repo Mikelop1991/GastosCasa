@@ -537,7 +537,7 @@ function aplicarLocal(op) {
 }
 function guardarCopiaLocal() {
   if(S.demo || !S.cfg || !S.online || S.pend.length || !S.ultimaSync) return;
-  const key='copias.'+S.cfg.url; const hoy=hoyISO(); const copias=store.get(key,[]);
+  const key='copias.'+S.cfg.url+'.'+S.cfg.k; const hoy=hoyISO(); const copias=store.get(key,[]);
   if(copias[0]?.fecha===hoy) return;
   store.set(key,[{fecha:hoy,gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))},...copias].slice(0,7));
 }
@@ -1346,7 +1346,7 @@ function vAjustes() {
       <div class="seg"><button type="button" class="btn go" id="aSave">Guardar y actualizar</button><button type="button" class="btn" id="aSync">Actualizar ahora</button></div>
       <p class="small muted" style="margin:0">${S.ultimaSync ? 'Última actualización: ' + S.ultimaSync.toLocaleString('es-ES') : ''}${S.pend.length ? ' · ' + S.pend.length + ' cambios por enviar' : ''}</p>
     </section>
-    <section class="panel"><h3>Seguridad y copias</h3><p class="small muted">Hasta siete copias diarias locales de los datos sincronizados. Descarga una para guardarla fuera del dispositivo. No incluyen la clave de conexión.</p><button class="btn" id="copiaAhora">Descargar datos actuales</button>${(S.cfg?store.get("copias."+S.cfg.url,[]):[]).map((c,i)=>`<button class="btn" data-copia="${i}">Copia del ${esc(c.fecha)}</button>`).join("")}${S.borrado?`<button class="btn" id="deshacerBorrado">Recuperar último gasto borrado (${eur(S.borrado.importe)} €)</button>`:""}</section>
+    <section class="panel"><h3>Seguridad y copias</h3><p class="small muted">Hasta siete copias diarias locales de los datos sincronizados. Descarga una para guardarla fuera del dispositivo. No incluyen la clave de conexión.</p><button class="btn" id="copiaAhora">Descargar datos actuales</button>${(S.cfg?store.get("copias."+S.cfg.url+"."+S.cfg.k,[]):[]).map((c,i)=>`<button class="btn" data-copia="${i}">Copia del ${esc(c.fecha)}</button>`).join("")}${S.borrado?`<button class="btn" id="deshacerBorrado">Recuperar último gasto borrado (${eur(S.borrado.importe)} €)</button>`:""}</section>
     <section class="panel"><h3>Tamaño de letra</h3>
       <div class="seg" role="group" aria-label="Tamaño de letra">${[['normal', 'Normal'], ['grande', 'Grande'], ['xgrande', 'Muy grande']].map(([k, t]) => `<button type="button" class="${store.get('letra', 'normal') === k ? 'on' : ''}" data-letra="${k}">${t}</button>`).join('')}</div>
       <p class="small muted" style="margin:0">Se guarda en este aparato.</p>
@@ -1354,6 +1354,7 @@ function vAjustes() {
   </div>`;
   $$('[data-letra]').forEach(b => b.onclick = () => { store.set('letra', b.dataset.letra); aplicarLetra(); vAjustes(); });
   $('#aSave').onclick = () => {
+    S.borrado = null;
     S.cfg = partirDireccion($('#aUrl').value, $('#aK').value); store.set('cfg', S.cfg);
     // la barra de direcciones pasa a llevar la conexión nueva (antes podía quedarse una vieja y deshacer el cambio)
     history.replaceState(null, '', location.pathname + '?u=' + encodeURIComponent(S.cfg.url) + '&k=' + encodeURIComponent(S.cfg.k));
@@ -1361,9 +1362,9 @@ function vAjustes() {
     sincronizar(true).then(() => { if (S.tab === 'ajustes') vAjustes(); });
   };
   $('#aSync').onclick = () => sincronizar(true);
-  $('#copiaAhora').onclick=()=>descargarCopia({fecha:hoyISO(),gastos:S.gastos,pendientes:S.pend});
-  $('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url,[])[+b.dataset.copia]));
-  if($('#deshacerBorrado')) $('#deshacerBorrado').onclick=()=>{const g=S.borrado; if(!g||S.gastos.some(x=>x.id===g.id))return; S.borrado=null; encolar({accion:'crear',gasto:{id:'G'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),fecha:g.fecha,categoria:g.categoria,importe:g.importe,nota:g.nota}});toast('Recuperación pendiente de sincronizar');render();};
+  $('#copiaAhora').onclick=()=>descargarCopia({fecha:hoyISO(),gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))});
+  $('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url+'.'+S.cfg.k,[])[+b.dataset.copia]));
+  if($('#deshacerBorrado')) $('#deshacerBorrado').onclick=()=>{const g=S.borrado; if(!g||S.gastos.some(x=>x.id===g.id))return; S.borrado=null; encolar({accion:'crear',gasto:{id:'G'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:g.fecha,categoria:g.categoria,importe:g.importe,nota:g.nota}});toast('Recuperación pendiente de sincronizar');render();};
 }
 
 /* ====================== arranque ====================== */
