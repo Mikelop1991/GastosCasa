@@ -337,9 +337,10 @@ html[data-vt="atras"]::view-transition-new(contenido) { animation-name: vt-entra
     </div>
     <div class="mesnav">
       <button type="button" id="mPrev" aria-label="Mes anterior">‹</button>
-      <div class="mes" id="mesTxt"></div>
+      <div class="mes" id="mesTxt" role="button" tabindex="0" aria-label="Elegir mes y año" style="cursor:pointer;text-decoration:underline;text-underline-offset:4px"></div>
       <button type="button" id="mNext" aria-label="Mes siguiente">›</button>
     </div>
+    <button type="button" class="sync" id="mHoy" style="justify-self:start" hidden>Volver al mes actual</button>
     <div class="total num" id="totalTxt"></div>
     <div class="vs" id="vsTxt"></div>
   </div>
@@ -503,7 +504,7 @@ async function sincronizar(mostrar) {
     S.gastos = j.gastos.map(deFila);
     S.pend.forEach(aplicarLocal);   // lo apuntado mientras se descargaban los datos
     store.set('cache', Object.assign({ gastos: j.gastos, hora: j.hora }, { version: j.version, t: j.t }));
-    S.ultimaSync = new Date(); S.online = true;
+    S.ultimaSync = new Date(); S.online = true; guardarCopiaLocal();
     if (!S.rechazo) { S.error = null; store.set('error', null); }   // el aviso de un rechazo se queda en Ajustes
     if (mostrar) toast('Datos al día');
     if (igual && !mostrar) pintarEstado(); else render();   // sin cambios no se repinta: no molesta si está escribiendo
@@ -533,6 +534,15 @@ function aplicarLocal(op) {
   if (op.accion === 'crear') S.gastos.push(Object.assign({ _local: true }, op.gasto));
   if (op.accion === 'editar') S.gastos = S.gastos.map(x => x.id === op.gasto.id ? Object.assign({ _local: true }, op.gasto) : x);
   if (op.accion === 'borrar') S.gastos = S.gastos.filter(x => x.id !== op.id);
+}
+function guardarCopiaLocal() {
+  if(S.demo || !S.cfg || !S.online || S.pend.length || !S.ultimaSync) return;
+  const key='copias.'+S.cfg.url+'.'+S.cfg.k; const hoy=hoyISO(); const copias=store.get(key,[]);
+  if(copias[0]?.fecha===hoy) return;
+  store.set(key,[{fecha:hoy,gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))},...copias].slice(0,7));
+}
+function descargarCopia(copia) {
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(copia,null,2)],{type:'application/json'})); a.download='GastosCasa-'+copia.fecha+'.json'; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
 }
 function encolar(op) {
   aplicarLocal(op);
@@ -605,6 +615,8 @@ function cabecera() {
   const ym = S.mes, y = ym.slice(0, 4);
   $('#mesTxt').textContent = nombreMes(ym);
   $('#mNext').disabled = false;
+  $('#mHoy').hidden = ym === mesHoy();
+  $('#mHoy').style.display = ym === mesHoy() ? 'none' : 'inline-flex';
   const t = suma(delMes(ym));
   const [e, c] = eur(t).split(',');
   $('#totalTxt').innerHTML = `${e}<small>,${c} €</small>`;
@@ -669,12 +681,27 @@ function vApuntar() {
 }
 
 /* ---- El mes ---- */
+function panelInteligente(ym) {
+  const arr=delMes(ym), total=suma(arr), prev=delMes(mover(ym,-1));
+  const pendientes=ym>=mesHoy()?faltan(ym).filter(g=>g.importe>0):[];
+  const clave=g=>g.categoria+'|'+g.nota.trim().toLowerCase();
+  const grupos=new Map();
+  arr.filter(g=>g.nota.trim()&&g.importe>0).forEach(g=>{const k=clave(g); grupos.set(k,(grupos.get(k)||[]).concat(g));});
+  const subidas=[];
+  grupos.forEach((gs,k)=>{const antes=prev.filter(g=>clave(g)===k&&g.importe>0);if(gs.length!==1||antes.length!==1)return;const g=gs[0],p=antes[0],dif=g.importe-p.importe;if(dif>=1&&dif/p.importe>=.05)subidas.push({g,p,dif});});
+  return `<section class="panel"><h3>${ym<mesHoy()?'Resumen mensual':'Previsión de cierre'}</h3>
+    <div class="cifras"><div class="cifra"><b>${eur(total)} €</b><span>Registrado</span></div><div class="cifra"><b>${eur(suma(prev))} €</b><span>Mes anterior</span></div>${ym>=mesHoy()?`<div class="cifra"><b>${eur(suma(pendientes))} €</b><span>Habituales pendientes</span></div><div class="cifra"><b>${eur(total+suma(pendientes))} €</b><span>Previsión parcial</span></div>`:''}</div>
+    <p class="small muted">${ym>=mesHoy()?'Estimación basada en apuntes habituales de los tres meses anteriores. No incluye gastos imprevistos.':'Resumen de los gastos registrados, sin bloquear correcciones.'}</p>
+    <h3>Posibles subidas de precios</h3>${subidas.length?subidas.map(({g,p,dif})=>`<div><b>${esc(g.nota)}</b> · ${eur(p.importe)} € → ${eur(g.importe)} € <span class="dif up">+${Math.round(dif/p.importe*100)} %</span></div>`).join(''):'<p class="small muted">Sin subidas detectadas en apuntes comparables con nota.</p>'}
+    <h3>Próximos gastos habituales</h3>${pendientes.length?pendientes.map(g=>`<div>${esc(CAT[g.categoria]?.n||g.categoria)} · ${esc(g.nota)} · ${eur(g.importe)} € <span class="small muted">día orientativo ${Math.min(+g.fecha.slice(8,10),new Date(+ym.slice(0,4),+ym.slice(5),0).getDate())}</span></div>`).join(''):'<p class="small muted">No hay habituales pendientes estimados.</p>'}</section>`;
+}
 function vLibreta() {
   const ym = S.mes, arr = delMes(ym), tot = suma(arr);
   const porCat = CATS.map(c => [c, suma(arr.filter(g => g.categoria === c.k))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   const max = porCat.length ? porCat[0][1] : 1;
   $('#app').innerHTML = `<div class="view two">
     ${htmlLibreta(ym)}
+    ${panelInteligente(ym)}
     <section class="panel"><div class="panel-head"><h3>Por concepto</h3><span class="small muted">${nombreMes(ym)}</span></div>
       ${porCat.length ? `<div class="barras">${porCat.map(([c, v]) => `<div class="barra"><span>${c.n}</span><b class="num">${eur(v)} €</b><div class="t"><i style="width:${(v / max * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>
       <p class="small muted" style="margin:0">El mayor gasto es ${porCat[0][0].n.toLowerCase()}: ${Math.round(porCat[0][1] / tot * 100)} % del mes.</p>` : '<p class="muted" style="margin:0">Nada que sumar todavía.</p>'}
@@ -1193,7 +1220,7 @@ function abrirHoja(o) {
     sh.querySelector('#fOk').onclick = () => guardar();
     const del = sh.querySelector('#fDel');
     if (del) del.onclick = () => {
-      if (del.dataset.seguro) { encolar({ accion: 'borrar', id: ed.id }); cerrarHoja(); toast('Apunte borrado'); render(); return; }
+      if (del.dataset.seguro) { S.borrado = {...ed}; encolar({ accion: 'borrar', id: ed.id }); cerrarHoja(); toast('Apunte borrado. Puedes deshacerlo en Ajustes.'); render(); return; }
       del.dataset.seguro = '1'; del.textContent = '¿Seguro? Toca otra vez para borrarlo';
       del.style.background = 'var(--stamp)'; del.style.color = '#fff';
       setTimeout(() => { if (del.isConnected) { delete del.dataset.seguro; del.textContent = 'Borrar este apunte'; del.style.background = ''; del.style.color = ''; } }, 6000);
@@ -1319,6 +1346,7 @@ function vAjustes() {
       <div class="seg"><button type="button" class="btn go" id="aSave">Guardar y actualizar</button><button type="button" class="btn" id="aSync">Actualizar ahora</button></div>
       <p class="small muted" style="margin:0">${S.ultimaSync ? 'Última actualización: ' + S.ultimaSync.toLocaleString('es-ES') : ''}${S.pend.length ? ' · ' + S.pend.length + ' cambios por enviar' : ''}</p>
     </section>
+    <section class="panel"><h3>Seguridad y copias</h3><p class="small muted">Hasta siete copias diarias locales de los datos sincronizados. Descarga una para guardarla fuera del dispositivo. No incluyen la clave de conexión.</p><button class="btn" id="copiaAhora">Descargar datos actuales</button>${(S.cfg?store.get("copias."+S.cfg.url+"."+S.cfg.k,[]):[]).map((c,i)=>`<button class="btn" data-copia="${i}">Copia del ${esc(c.fecha)}</button>`).join("")}${S.borrado?`<button class="btn" id="deshacerBorrado">Recuperar último gasto borrado (${eur(S.borrado.importe)} €)</button>`:""}</section>
     <section class="panel"><h3>Tamaño de letra</h3>
       <div class="seg" role="group" aria-label="Tamaño de letra">${[['normal', 'Normal'], ['grande', 'Grande'], ['xgrande', 'Muy grande']].map(([k, t]) => `<button type="button" class="${store.get('letra', 'normal') === k ? 'on' : ''}" data-letra="${k}">${t}</button>`).join('')}</div>
       <p class="small muted" style="margin:0">Se guarda en este aparato.</p>
@@ -1326,6 +1354,7 @@ function vAjustes() {
   </div>`;
   $$('[data-letra]').forEach(b => b.onclick = () => { store.set('letra', b.dataset.letra); aplicarLetra(); vAjustes(); });
   $('#aSave').onclick = () => {
+    S.borrado = null;
     S.cfg = partirDireccion($('#aUrl').value, $('#aK').value); store.set('cfg', S.cfg);
     // la barra de direcciones pasa a llevar la conexión nueva (antes podía quedarse una vieja y deshacer el cambio)
     history.replaceState(null, '', location.pathname + '?u=' + encodeURIComponent(S.cfg.url) + '&k=' + encodeURIComponent(S.cfg.k));
@@ -1333,10 +1362,21 @@ function vAjustes() {
     sincronizar(true).then(() => { if (S.tab === 'ajustes') vAjustes(); });
   };
   $('#aSync').onclick = () => sincronizar(true);
+  $('#copiaAhora').onclick=()=>descargarCopia({fecha:hoyISO(),gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))});
+  $('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url+'.'+S.cfg.k,[])[+b.dataset.copia]));
+  if($('#deshacerBorrado')) $('#deshacerBorrado').onclick=()=>{const g=S.borrado; if(!g||S.gastos.some(x=>x.id===g.id))return; S.borrado=null; encolar({accion:'crear',gasto:{id:'G'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:g.fecha,categoria:g.categoria,importe:g.importe,nota:g.nota}});toast('Recuperación pendiente de sincronizar');render();};
 }
 
 /* ====================== arranque ====================== */
 $$('nav.tabs button').forEach(b => b.onclick = () => irA(b.dataset.tab));
+$('#mHoy').onclick = () => { S.mes = mesHoy(); render(); };
+$('#mesTxt').onclick = () => {
+  const d = document.createElement('dialog');
+  d.style.cssText = 'background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:20px;max-width:90vw';
+  d.innerHTML = `<form method="dialog" class="field"><h3>Elegir periodo</h3><label>Mes y año <input type="month" required value="${esc(S.mes)}" id="elegirMes"></label><button class="btn go" value="ok">Ir al mes</button><button class="btn" value="cancel" formnovalidate>Cancelar</button></form>`;
+  document.body.append(d); d.addEventListener('close', () => { const m=d.querySelector('input').value; if(d.returnValue==='ok' && /^\\d{4}-(0[1-9]|1[0-2])$/.test(m)){ S.mes=m; render(); } d.remove(); }); d.showModal();
+};
+$('#mesTxt').onkeydown = e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#mesTxt').click();} };
 $('#mPrev').onclick = () => { S.mes = mover(S.mes, -1); transicion(render, 'atras'); };
 $('#mNext').onclick = () => { S.mes = mover(S.mes, 1); transicion(render, 'adelante'); };
 $('#syncPill').onclick = () => S.demo ? toast('Versión de prueba: no se conecta a Google.') : (S.cfg && !S.error ? sincronizar(true) : irA('ajustes'));
