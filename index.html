@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
+<meta name="referrer" content="no-referrer">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gastos Casa</title>
@@ -324,6 +325,8 @@ html[data-vt="atras"]::view-transition-new(contenido) { animation-name: vt-entra
   .okfx svg, .okfx path, .toast:not([hidden]) { animation: none; stroke-dashoffset: 0; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+.cal-pagos{align-self:start}.cal-pagos summary{cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}.cal-pagos summary::-webkit-details-marker{display:none}.cal-pagos summary::before{content:"▸";margin-right:4px}.cal-pagos[open] summary::before{content:"▾"}.cal-pagos-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:14px 0}.cal-pago-cab{text-align:center;font-size:11px;opacity:.7}.cal-pago-dia{display:grid;place-items:center;min-width:0;min-height:44px;background:transparent;border:1px solid currentColor;border-radius:8px;color:inherit;font:inherit;padding:5px 1px;opacity:.55}.cal-pago-dia.con,.cal-pago-dia:has(i){opacity:1}.cal-pago-dia.on{outline:2px solid currentColor;outline-offset:1px}.cal-pago-dia small,.cal-pago-dia i{font-size:10px;font-style:normal}.cal-pago-dia i{color:#bd6b16}.cal-pago-linea{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #8883}.cal-pago-linea b{white-space:nowrap;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -722,6 +725,27 @@ function panelInteligente(ym) {
     <h3>Posibles subidas de precios</h3>${subidas.length?subidas.map(({g,p,dif})=>`<div><b>${esc(g.nota)}</b> · ${eur(p.importe)} € → ${eur(g.importe)} € <span class="dif up">+${Math.round(dif/p.importe*100)} %</span></div>`).join(''):'<p class="small muted">Sin subidas detectadas en apuntes comparables con nota.</p>'}
     <h3>Próximos gastos habituales</h3>${pendientes.length?pendientes.map(g=>`<div>${esc(CAT[g.categoria]?.n||g.categoria)} · ${esc(g.nota)} · ${eur(g.importe)} € <span class="small muted">día orientativo ${Math.min(+g.fecha.slice(8,10),new Date(+ym.slice(0,4),+ym.slice(5),0).getDate())}</span></div>`).join(''):'<p class="small muted">No hay habituales pendientes estimados.</p>'}</section>`;
 }
+
+/* Calendario de movimientos reales; los habituales son solo recordatorios orientativos. */
+function calendarioMovimientos(ym,arr,habituales){
+ const [y,m]=ym.split('-').map(Number),n=new Date(y,m,0).getDate(),offset=(new Date(y,m-1,1).getDay()+6)%7;
+ const dias=new Map();for(const g of arr){const d=+g.fecha.slice(8,10);if(d>=1&&d<=n){if(!dias.has(d))dias.set(d,[]);dias.get(d).push(g);}}
+ const esperados=new Map();for(const h of habituales){const d=Math.min(n,+h.fecha.slice(8,10));if(d<1)continue;if(!esperados.has(d))esperados.set(d,[]);esperados.get(d).push(h);}
+ const etiqueta=g=>CAT[g.categoria]?.n||g.categoria;
+ const importe=g=>eur(g.importe)+' €';
+ const celdas=Array(offset).fill('<span aria-hidden="true"></span>');
+ for(let d=1;d<=n;d++){const l=dias.get(d)||[],p=esperados.get(d)||[];celdas.push('<button type="button" class="cal-pago-dia '+(l.length?'con':'')+'" data-cal-dia="'+d+'" aria-label="Día '+d+': '+l.length+' apuntes, '+p.length+' habituales pendientes"><b>'+d+'</b><small>'+(l.length?'● '+l.length:'&nbsp;')+'</small>'+(p.length?'<i>· '+p.length+'</i>':'')+'</button>');}
+ return '<details class="panel cal-pagos" id="calPagos"><summary><b>Calendario de '+nombreMes(ym)+'</b><span class="small muted">Apuntes y recordatorios</span></summary><div class="cal-pagos-grid">'+['L','M','X','J','V','S','D'].map(x=>'<span class="cal-pago-cab">'+x+'</span>').join('')+celdas.join('')+'</div><p class="small muted">● Movimientos registrados · número naranja: habitual pendiente, día aproximado.</p><div id="calPagoDetalle" class="small" aria-live="polite">Pulsa un día para consultar sus movimientos.</div></details>';
+}
+function enlazarCalendarioMovimientos(ym,arr,habituales){
+ const panel=$('#calPagos');if(!panel)return;panel.querySelectorAll('[data-cal-dia]').forEach(b=>b.onclick=()=>{
+  const d=+b.dataset.calDia,n=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  panel.querySelectorAll('[data-cal-dia]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b));});
+  const l=arr.filter(g=>+g.fecha.slice(8,10)===d),p=habituales.filter(g=>Math.min(n,+g.fecha.slice(8,10))===d);
+  const fila=(g,pend)=>'<div class="cal-pago-linea"><span>'+esc(CAT[g.categoria]?.n||g.categoria)+(g.nota?' · '+esc(g.nota):'')+(pend?' <small>(orientativo)</small>':'')+'</span><b>'+eur(g.importe)+' €</b></div>';
+  $('#calPagoDetalle').innerHTML='<b>Día '+d+'</b>'+l.map(g=>fila(g,false)).join('')+p.map(g=>fila(g,true)).join('')+(!l.length&&!p.length?'<p class="muted">Sin apuntes ni recordatorios.</p>':'');
+ });
+}
 function vLibreta() {
   const ym = S.mes, arr = delMes(ym), tot = suma(arr);
   const porCat = CATS.map(c => [c, suma(arr.filter(g => g.categoria === c.k))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
@@ -729,6 +753,7 @@ function vLibreta() {
   $('#app').innerHTML = `<div class="view two">
     ${htmlLibreta(ym)}
     ${panelInteligente(ym)}
+    ${calendarioMovimientos(ym,arr,ym>=mesHoy()?faltan(ym):[])}
     <section class="panel"><div class="panel-head"><h3>Por concepto</h3><span class="small muted">${nombreMes(ym)}</span></div>
       ${porCat.length ? `<div class="barras">${porCat.map(([c, v]) => `<div class="barra"><span>${c.n}</span><b class="num">${eur(v)} €</b><div class="t"><i style="width:${(v / max * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>
       <p class="small muted" style="margin:0">El mayor gasto es ${porCat[0][0].n.toLowerCase()}: ${Math.round(porCat[0][1] / tot * 100)} % del mes.</p>` : '<p class="muted" style="margin:0">Nada que sumar todavía.</p>'}
@@ -736,6 +761,7 @@ function vLibreta() {
     </section>
   </div>`;
   enlazarLibreta();
+  enlazarCalendarioMovimientos(ym,arr,ym>=mesHoy()?faltan(ym):[]);
   $('#addHere').onclick = () => irA('apuntar');
 }
 
@@ -1107,6 +1133,11 @@ async function informePdf(desde, hasta) {
         y += 4;
       }
     }
+    // Anexo de movimientos registrados, sin estimaciones.
+    const movimientos=S.gastos.filter(g=>d.ms.includes(mesDe(g.fecha))).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+    doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(15);col('ink');doc.text('Detalle de gastos registrados',L,18);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);col('ink2');doc.text(movimientos.length+' apuntes · '+periodo,L,25);
+    doc.autoTable({startY:31,margin:{left:L,right:L,bottom:13,top:15},head:[['FECHA','CONCEPTO','NOTA','IMPORTE']],body:movimientos.map(g=>[g.fecha.split('-').reverse().join('/'),CAT[g.categoria]?.n||g.categoria,g.nota||'',num(g.importe)]),foot:[['Total','','',num(d.total)]],theme:'striped',styles:{fontSize:8,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:C_.ink},columnStyles:{0:{cellWidth:23},1:{cellWidth:38},3:{cellWidth:29,halign:'right'}}});
     const nP = doc.getNumberOfPages();
     for (let k = 1; k <= nP; k++) { doc.setPage(k); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); col('ink2'); doc.text('Gastos Casa · ' + periodo, L, 290); doc.text(`${k} / ${nP}`, R, 290, { align: 'right' }); }
     doc.setProperties({ title: 'Gastos Casa · Informe ' + periodo, author: 'Gastos Casa' });
@@ -1389,6 +1420,7 @@ function vAjustes() {
     sincronizar(true).then(() => { if (S.tab === 'ajustes') vAjustes(); });
   };
   $('#aSync').onclick = () => sincronizar(true);
+  if(S.cfg&&!S.demo){const rechazos=store.get('rechazados:'+JSON.stringify(S.cfg),[]);if(rechazos.length){const p=document.createElement('section');p.className='panel';const h=document.createElement('h3');h.textContent='Cambios rechazados conservados';const b=document.createElement('button');b.className='btn';b.textContent='Descargar '+rechazos.length+' operaciones';b.onclick=()=>descargarCopia({fecha:hoyISO(),operaciones:rechazos});p.append(h,b);$('#app').append(p);}}
   $('#copiaAhora').onclick=()=>descargarCopia({fecha:hoyISO(),gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))});
   $('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url+'.'+S.cfg.k,[])[+b.dataset.copia]));
   if($('#deshacerBorrado')) $('#deshacerBorrado').onclick=()=>{const g=S.borrado; if(!g||S.gastos.some(x=>x.id===g.id))return; S.borrado=null; encolar({accion:'crear',gasto:{id:'G'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:g.fecha,categoria:g.categoria,importe:g.importe,nota:g.nota}});toast('Recuperación pendiente de sincronizar');render();};
@@ -1401,7 +1433,7 @@ $('#mesTxt').onclick = () => {
   const d = document.createElement('dialog');
   d.style.cssText = 'background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:20px;max-width:90vw';
   d.innerHTML = `<form method="dialog" class="field"><h3>Elegir periodo</h3><label>Mes y año <input type="month" required value="${esc(S.mes)}" id="elegirMes"></label><button class="btn go" value="ok">Ir al mes</button><button class="btn" value="cancel" formnovalidate>Cancelar</button></form>`;
-  document.body.append(d); d.addEventListener('close', () => { const m=d.querySelector('input').value; if(d.returnValue==='ok' && /^\\d{4}-(0[1-9]|1[0-2])$/.test(m)){ S.mes=m; render(); } d.remove(); }); d.showModal();
+  document.body.append(d); d.addEventListener('close', () => { const m=d.querySelector('input').value; if(d.returnValue==='ok' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)){ S.mes=m; render(); } d.remove(); }); d.showModal();
 };
 $('#mesTxt').onkeydown = e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#mesTxt').click();} };
 $('#mPrev').onclick = () => { S.mes = mover(S.mes, -1); transicion(render, 'atras'); };
