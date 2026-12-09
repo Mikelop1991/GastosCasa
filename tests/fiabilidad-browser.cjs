@@ -12,8 +12,8 @@ async function check(browser,base,mobile){
  await page.locator('nav.tabs [data-tab="libreta"]').click();
  await page.locator('#calPagos summary').click();await page.locator('[data-cal-dia="3"]').click();assert.match(await page.locator('#calPagoDetalle').textContent(),/12,50/);
  const ym=await page.evaluate(()=>S.mes);
- await page.locator('#mesTxt').click();await page.locator('dialog input[type=month]').fill('2027-01');await page.locator('dialog button[value="ok"]').click();assert.equal(await page.evaluate(()=>S.mes),'2027-01');
- await page.locator('#mesTxt').click();await page.locator('dialog input[type=month]').fill(ym);await page.locator('dialog button[value="ok"]').click();assert.equal(await page.evaluate(()=>S.mes),ym);
+ await page.locator('#mesTxt').click();await page.locator('dialog input[type=month]').fill('2027-01');await page.locator('dialog button[value="ok"]').click();await page.waitForFunction(()=>S.mes==='2027-01');
+ await page.locator('#mesTxt').click();await page.locator('dialog input[type=month]').fill(ym);await page.locator('dialog button[value="ok"]').click();await page.waitForFunction(expected=>S.mes===expected,ym);
  await page.locator('nav.tabs [data-tab="anio"]').click();await page.locator('#pdfBtn').waitFor();
  // Solo datos ficticios. Permitir el PDF real sin activar ninguna conexión.
  await page.evaluate(()=>{S.demo=false;S.cfg=null;});
