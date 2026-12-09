@@ -1,0 +1,32 @@
+/* Pruebas sobre las funciones reales de la app, sin datos personales ni Google. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8'),sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
+for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new Function(m[1]);
+new Function(sw);
+const code=html.slice(html.indexOf('function confirmarLote('),html.indexOf('async function enviarPendientes()'));
+const run=new Function('res','fail','archiveFail','newer',`let lote=[{id:1},{id:2},{id:3}],S={pend:[...lote,{id:99}],cfg:{url:'test'}},arch=[],writes=0,notices=0;const store={get:()=>arch,set:(k,v)=>{if(k==='pend'){writes++;return !fail;}if(archiveFail)return false;arch=v;return true;}},avisarRechazo=()=>notices++,esPasajero=e=>/OCUPADO|network|timeout/.test(e.message);${code};if(newer)S.pend=[...S.pend.slice(1),{id:1,edited:true}];let ok,error;try{ok=confirmarLote(lote,res);}catch(e){error=e.message;ok=false;}return {ok,error,ids:S.pend.map(x=>x.id),arch,writes,notices};`);
+assert.deepEqual(run([{ok:true}],false,false,false).ids,[2,3,99]);
+assert.deepEqual(run([{ok:true},{ok:true},{ok:true}],true,false,false).ids,[1,2,3,99]);
+assert.deepEqual(run([{ok:true},{ok:false,error:'OCUPADO'},{ok:false,error:'rechazado'}],false,false,false).ids,[2,99]);
+assert.equal(run([{ok:false,error:'rechazado'}],false,false,false).arch.length,1);
+assert.deepEqual(run([{ok:false,error:'rechazado'}],false,true,false).ids,[1,2,3,99]);
+assert.deepEqual(run([{ok:true},{ok:true},{ok:true}],false,false,true).ids,[99,1]);
+assert.deepEqual(run(null,false,false,false).ids,[1,2,3,99]);
+assert.equal(run([{ok:true},{ok:true},{ok:true}],false,false,false).writes,1);
+const apiCode=html.slice(html.indexOf('async function api('),html.indexOf('/* fallos que se arreglan solos'));
+const mockAPI=new Function('fetch',`const S={cfg:{url:'https://script.google.com/macros/s/test/exec',k:'test'}};${apiCode};return api;`);
+(async()=>{
+ await assert.rejects(mockAPI(async()=>({ok:true,text:async()=>'{'}))('GET'),/NOJSON/);
+ await assert.rejects(mockAPI(async()=>({ok:false,status:503,text:async()=>''}))('POST',{}),/network/);
+ await assert.rejects(mockAPI(async()=>({ok:true,text:async()=>'{"dato":1}'}))('GET'),/NOJSON/);
+ assert.equal((await mockAPI(async()=>({ok:true,text:async()=>'{"ok":true,"hechos":[]}'}))('POST',{})).ok,true);
+ const simulate=new Function('source',`return async(mode,url,nav=true)=>{const Request=class{constructor(req,opts){this.url=req.url;this.opts=opts}};const handlers={},old={ok:true,tag:'cache'},fresh={ok:true,tag:'red',clone(){return this}},self={registration:{scope:'https://test/app/'},addEventListener:(k,fn)=>handlers[k]=fn},location={origin:'https://test'},keys=[],caches={open:async()=>({match:async()=>old,put:async(k)=>keys.push(k)})};let calls=0;const fetch=async()=>{calls++;if(mode==='offline')throw Error('offline');if(mode==='503')return {ok:false,status:503};return fresh};eval(source);let result;handlers.fetch({request:{url,method:'GET',mode:nav?'navigate':'same-origin'},respondWith:p=>result=p});if(!result)return {ignored:true};const r=await result;return {tag:r.tag,calls,keys};}`)(sw);
+ const online=await simulate('online','https://test/app/?u=x&k=secret');
+ assert.equal(online.tag,'red');assert.deepEqual(online.keys,['index.html']);
+ const offline=await simulate('offline','https://test/app/?u=x&k=secret');
+ assert.equal(offline.tag,'cache');
+ assert.equal((await simulate('503','https://test/app/asset.js',false)).tag,'cache');
+ assert.equal((await simulate('online','https://script.google.com/macros/s/test/exec?k=secret',false)).ignored,true);
+ assert.equal((await simulate('online','https://test/other/index.html',false)).ignored,true);
+ console.log('Sintaxis, cola parcial, almacenamiento, rechazo, actualización y aislamiento: 16 comprobaciones correctas.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
