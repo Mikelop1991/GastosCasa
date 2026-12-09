@@ -1,0 +1,27 @@
+name: Fiabilidad y PDF
+on:
+  push:
+    branches: [main, mejoras-fiabilidad-informes]
+    paths: ['index.html','sw.js','Code.gs','tests/fiabilidad*.cjs','.github/workflows/fiabilidad.yml']
+  pull_request:
+    paths: ['index.html','sw.js','Code.gs','tests/fiabilidad*.cjs','.github/workflows/fiabilidad.yml']
+permissions:
+  contents: read
+jobs:
+  logica:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/fiabilidad.cjs
+  navegador:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 jspdf@2.5.1 jspdf-autotable@3.8.2
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/fiabilidad-browser.cjs
