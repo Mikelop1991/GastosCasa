@@ -13,8 +13,10 @@ self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.a
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url),local=u.origin===location.origin&&u.href.startsWith(self.registration.scope);
  const publico=['fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'].includes(u.hostname);
- if(e.request.method!=='GET'||(!local&&!publico)||u.searchParams.has('k'))return;
- const pagina=local&&e.request.mode==='navigate',clave=pagina?'index.html':e.request;
+ const pagina=local&&e.request.mode==='navigate';
+ if(e.request.method!=='GET'||(!local&&!publico)||(!pagina&&u.searchParams.has('k')))return;
+ // Los enlaces de instalación contienen la clave: guardar siempre bajo la ruta limpia.
+ const clave=pagina?'index.html':e.request;
  const trabajo=caches.open(CACHE).then(async c=>{
   const anterior=await c.match(clave);
   try{
