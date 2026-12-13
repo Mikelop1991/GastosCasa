@@ -9,7 +9,8 @@ permissions:
   contents: read
 jobs:
   pruebas:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -23,7 +24,6 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --ignore-scripts playwright@1.58.2
-      - run: npx playwright install --with-deps ${{ matrix.motor }}
       - run: node --test tests/revision.cjs
         env:
           MOTOR: ${{ matrix.motor }}
