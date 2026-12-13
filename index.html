@@ -327,6 +327,38 @@ html[data-vt="atras"]::view-transition-new(contenido) { animation-name: vt-entra
 }
 
 .cal-pagos{align-self:start}.cal-pagos summary{cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}.cal-pagos summary::-webkit-details-marker{display:none}.cal-pagos summary::before{content:"▸";margin-right:4px}.cal-pagos[open] summary::before{content:"▾"}.cal-pagos-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:14px 0}.cal-pago-cab{text-align:center;font-size:11px;opacity:.7}.cal-pago-dia{display:grid;place-items:center;min-width:0;min-height:44px;background:transparent;border:1px solid currentColor;border-radius:8px;color:inherit;font:inherit;padding:5px 1px;opacity:.55}.cal-pago-dia.con,.cal-pago-dia:has(i){opacity:1}.cal-pago-dia.on{outline:2px solid currentColor;outline-offset:1px}.cal-pago-dia small,.cal-pago-dia i{font-size:10px;font-style:normal}.cal-pago-dia i{color:#bd6b16}.cal-pago-linea{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #8883}.cal-pago-linea b{white-space:nowrap;font-variant-numeric:tabular-nums}
+ 
+/* Actividad del semestre y navegación */
+:focus-visible {outline:3px solid #1977d2;outline-offset:3px;box-shadow:0 0 0 3px white}
+.actividad {border-radius:18px;padding:14px 16px 10px;margin-bottom:18px;background:linear-gradient(112deg,#123a33,#206153);color:white;box-shadow:0 5px 16px #132f3714}
+.actividad h3 {display:flex;align-items:center;justify-content:space-between;font-weight:700;line-height:1.3;margin:0 0 6px;color:inherit;letter-spacing:normal;text-transform:none;font-size:16px}
+.actividad h3 small {font:500 13px/1.2 system-ui;color:inherit;opacity:.92}
+#actividad {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#actividad button {min-width:0;border:none;border-radius:9px;padding:6px 1px;display:grid;grid-template-rows:auto 32px auto;justify-items:center;align-items:end;gap:3px;background:transparent;color:inherit;font:500 13px/1.2 system-ui;text-transform:capitalize}
+#actividad button:last-child,#actividad button:hover {background:#ffffff24}
+#actividad i {display:block;width:70%;border-radius:5px 5px 2px 2px;background:#b5ebbe}
+#actividad .negativo i {background:#ffad98}
+#actividad strong {font-variant-numeric:tabular-nums;font-size:clamp(11px,3vw,15px);overflow-wrap:anywhere;max-width:100%}
+@media(max-width:420px){.actividad {padding:12px 8px 8px}.actividad h3 {padding-inline:5px;font-size:14px}#actividad {gap:1px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}::view-transition-group(*){animation:none!important}}
+nav.tabs button.on {background:color-mix(in srgb,var(--ink) 8%,var(--sheet));box-shadow:inset 0 3px #23805b}
+.cat,.sobrebtn {transition:transform .18s,box-shadow .18s}
+@media(hover:hover){.cat:hover,.sobrebtn:hover{transform:translateY(-2px);box-shadow:0 5px 16px #14292321}}
+@media(min-width:1180px){
+ body {padding-left:210px;padding-bottom:24px}
+ nav.tabs {inset:0 auto 0 0;width:210px;margin:0;display:flex;flex-direction:column;gap:6px;padding:28px 12px;border:0;border-right:1px solid var(--rule);border-radius:0;box-shadow:none}
+ nav.tabs::before {content:"Gastos Casa";padding:4px 12px 26px;color:var(--ink);font-weight:800;font-size:1.15rem}
+ nav.tabs button {flex-direction:row;justify-content:flex-start;gap:12px;border-radius:12px;padding:0 12px;font-size:.95rem;text-align:left;height:55px}
+ nav.tabs button.on {box-shadow:inset 4px 0 #23805b}
+ nav.tabs button:hover{background:color-mix(in srgb,var(--ink) 6%,var(--sheet))}
+ nav.tabs .plus span.ico {width:34px;height:34px}
+ nav.tabs button[data-tab=ajustes] {margin-top:auto}
+ .actividad {display:grid;grid-template-columns:1fr 3fr;gap:18px;align-items:center;padding:10px 24px}
+ .actividad h3 {display:grid;gap:5px;font-size:19px;margin:0}
+}
+@media(max-width:390px){nav.tabs button{font-size:.71rem;padding-inline:1px;min-width:0;overflow-wrap:anywhere}}
+
+@media(max-width:420px){.meses{grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}.mcol{min-width:0}.mcol:last-child b{right:0}.mcol:first-child b{left:0}.view>*,.cifra,.bq input,.panel>*{min-width:0}.cifra b{overflow-wrap:anywhere;font-size:1.13rem}.panel-head{flex-wrap:wrap}.seg button{padding-inline:10px}}
 </style>
 </head>
 <body>
@@ -336,7 +368,7 @@ html[data-vt="atras"]::view-transition-new(contenido) { animation-name: vt-entra
   <div class="band-in">
     <div class="band-top">
       <div class="marca"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h26" stroke="currentColor" stroke-width="2"/><circle cx="22" cy="19" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Gastos Casa</div>
-      <button type="button" class="sync" id="syncPill"><i></i><span>Conectando…</span></button>
+      <button type="button" class="sync" id="syncPill" aria-live="polite"><i></i><span>Conectando…</span></button>
     </div>
     <div class="mesnav">
       <button type="button" id="mPrev" aria-label="Mes anterior">‹</button>
@@ -393,9 +425,10 @@ const MESES_L = ['enero','febrero','marzo','abril','mayo','junio','julio','agost
 const MESES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 
 /* ====================== estado ====================== */
+const memoriaDemo = new Map();
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('gastoscasa.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k,v){try{localStorage.setItem('gastoscasa.'+k,JSON.stringify(v));return true;}catch(e){if(k==='pend'||k==='cfg'){toast('No se pudo guardar en el dispositivo. No cierres la aplicación.');}return false;}}
+  get(k, d) { if(window.GASTOS_DEMO) return memoriaDemo.get(k) ?? d; try { const v = localStorage.getItem('gastoscasa.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { if(window.GASTOS_DEMO){memoriaDemo.set(k,v);return true;} try{localStorage.setItem('gastoscasa.'+k,JSON.stringify(v));return true;}catch(e){if(k==='pend'||k==='cfg'){toast('No se pudo guardar en el dispositivo. No cierres la aplicación.');}return false;}}
 };
 const pad = n => String(n).padStart(2, '0');
 const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -438,24 +471,88 @@ function partirDireccion(txt, claveAparte) {
   const me = t.match(/https:\/\/script\.google(?:usercontent)?\.com\/[^?#\s]*\/exec/);
   return { url: me ? me[0] : t.replace(/[?#].*$/, ''), k: k };
 }
+function conexionValida(c) {
+  return !!c && /^https:\/\/script\.google(?:usercontent)?\.com\/(?:[a-zA-Z0-9._~-]+\/)+exec$/.test(c.url)
+    && typeof c.k === 'string' && !!c.k.trim();
+}
+function guardarConexion(c) {
+  if (S.demo) { toast('La demo no cambia la conexión.'); return false; }
+  if (!conexionValida(c)) { toast('Revisa la dirección de Apps Script y la clave.'); return false; }
+  const distinta = S.cfg && S.cfg.url !== c.url;
+  if (sincronizando || (distinta && (S.pend.length || store.get('pend', []).length))) {
+    toast('Termina la sincronización antes de cambiar de hoja.'); return false;
+  }
+  if (distinta && !window.confirm('¿Conectar a otra hoja de Google? Se sustituirá la vista local de esta hoja.')) return false;
+  if (!store.set('cfg', c)) return false;
+  S.cfg = c;
+  if (distinta) {
+    store.set('cache', null);
+    S.lecturaPost = false; S.version = null; S.descarga = null; S.ultimaSync = null;
+    S.gastos = [];
+  }
+  return true;
+}
 function leerConfigDeEnlace() {
   const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
-  const u = h.get('u') || q.get('u'), k = h.get('k') || q.get('k');
-  if (u && k) {
-    S.cfg = partirDireccion(u, k); store.set('cfg', S.cfg);
-    if (location.hash) history.replaceState(null, '', location.pathname + '?u=' + encodeURIComponent(S.cfg.url) + '&k=' + encodeURIComponent(S.cfg.k));
-  } else if (S.cfg && S.cfg.url && S.cfg.k && !q.get('u')) {
-    history.replaceState(null, '', location.pathname + '?u=' + encodeURIComponent(S.cfg.url) + '&k=' + encodeURIComponent(S.cfg.k));
+  const p = h.has('u') || h.has('k') ? h : q;
+  if (!p.has('u') && !p.has('k')) return;
+  const u = p.get('u'), k = p.get('k');
+  history.replaceState(null, '', location.pathname);
+  if (!u || !k) { toast('Enlace de instalación incompleto.'); return; }
+  try {
+    const c = partirDireccion(u,k);
+    if (guardarConexion(c) && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) {
+      // Conserva el enlace de instalación solo en el fragmento para añadir a inicio.
+      history.replaceState(null, '', location.pathname + '#' + new URLSearchParams({u:c.url,k:c.k}));
+    }
+  } catch (_) { toast('Enlace de instalación incorrecto.'); }
+}
+function editando() {
+  return !!document.querySelector('.sheet, #app [data-editando]') || S.tab === 'nueva'
+    || !!document.activeElement?.matches('input, textarea, select');
+}
+document.addEventListener('input', e => {
+  if (e.target.matches('#aUrl,#aK')) e.target.dataset.editando = '1';
+});
+window.addEventListener('beforeunload', e => {
+  if (document.querySelector('.sheet input, .sheet textarea, #app [data-editando]') || S.colaVolatil) {
+    e.preventDefault(); e.returnValue = true;
+  }
+});
+function actividadMensual() {
+  const zona = document.getElementById('actividad');
+  if (!zona) return;
+  const meses = Array.from({length:6}, (_, i) => {
+    const mes = mover(S.mes,i-5);
+    const lista = delMes(mes), valor = suma(lista), detalle = eur(valor)+' € · '+lista.length+' apuntes';
+    return {mes,valor,detalle};
+  });
+  const max = Math.max(1,...meses.map(d=>Math.abs(d.valor)));
+  zona.replaceChildren();
+  for (const d of meses) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const fecha = new Date(d.mes+'-01T12:00:00');
+    const nombre = fecha.toLocaleString('es-ES',{month:'short'}).replace('.','');
+    b.title = fecha.toLocaleString('es-ES',{month:'long',year:'numeric'}) + ' · ' + d.detalle;
+    b.setAttribute('aria-label',b.title);
+    b.className = d.valor<0 ? 'negativo' : '';
+    const barra = document.createElement('i');
+    barra.style.height = (2+Math.round(Math.abs(d.valor)*26/max))+'px';
+    const dato = document.createElement('strong');
+    dato.textContent = d.valor.toLocaleString('es-ES',{maximumFractionDigits:0,notation:Math.abs(d.valor)>=10000?'compact':'standard'});
+    b.append(dato,barra,nombre);
+    b.onclick = () => { S.mes = d.mes; S.busca=''; S.filtro='todo'; irA('libreta') };
+    zona.append(b);
   }
 }
-async function api(method, body) {
-  if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(S.cfg.url)) throw new Error('DIRECCION');
-  if (!S.cfg.k) throw new Error('CLAVE');
-  const u = S.cfg.url + (method === 'GET' ? (S.cfg.url.includes('?') ? '&' : '?') + 'k=' + encodeURIComponent(S.cfg.k) + (body && body.v ? '&v=' + encodeURIComponent(body.v) : '') : '');
+async function api(body) {
+  if (!conexionValida(S.cfg)) throw Error('DIRECCION');
+  const u = S.cfg.url;
   const ctl=typeof AbortController==='function'?new AbortController():null;
   const timer=ctl?setTimeout(()=>ctl.abort(),75000):null;let txt;
   try{
-    const r=await fetch(u,Object.assign(method==='GET'?{cache:'no-store'}:{method:'POST',body:JSON.stringify(Object.assign({k:S.cfg.k},body))},ctl?{signal:ctl.signal}:{}));
+    const r=await fetch(u,{method:'POST', cache:'no-store', credentials:'omit',body:JSON.stringify({...body,k:S.cfg.k}),signal:ctl?.signal});
     if(!r.ok)throw Error('network HTTP '+r.status);
     txt=await r.text();
   }catch(e){throw Error('network: '+(e.name==='AbortError'?'timeout':'No se pudo completar la consulta'));}
@@ -485,7 +582,7 @@ function confirmarLote(lote,hechos){
   if(terminadas.length){
     const fin=new Set(terminadas),nueva=S.pend.filter(op=>!fin.has(op));
     if(!store.set('pend',nueva))throw Error('No se pudo guardar la cola. No cierres la aplicación.');
-    S.pend=nueva;
+    S.pend=nueva; S.colaVolatil=false;
   }
   if(rechazos.length)avisarRechazo(rechazos.map(x=>x.respuesta));
   return terminadas.length===lote.length;
@@ -495,14 +592,14 @@ async function enviarPendientes() {
   while (S.pend.length) {
     const lote = S.pend.slice();
     let hechos;
-    try { const r = await api('POST', { ops: lote, datos: true }); hechos = r.hechos || []; conDatos = r.version ? r : null; }
+    try { const r = await api({ ops: lote, datos: true }); hechos = r.hechos || []; conDatos = r.version ? r : null; }
     catch (e) {
       if (esPasajero(e)) throw e;
       conDatos = null;
       // un script antiguo rechaza el lote entero: se manda de uno en uno para saber cuál falla
       hechos = [];
       for (const op of lote) {
-        try { hechos.push(((await api('POST', { ops: [op] })).hechos || [])[0] || null); }
+        try { hechos.push(((await api({ ops: [op] })).hechos || [])[0] || null); }
         catch (e2) { if (esPasajero(e2)) throw e2; hechos.push({ ok: false, error: String(e2.message || e2) }); }
       }
     }
@@ -526,7 +623,10 @@ async function sincronizar(mostrar) {
     // al guardar, Google ya devuelve los datos al día. Si no, se piden diciendo qué versión tenemos:
     // si nada ha cambiado, contesta «sin cambios» sin leer la hoja (cada 10 min se descarga todo igualmente)
     const reciente = S.version && Date.now() - (S.descarga || 0) < 10 * 60e3;
-    let j = r || await api('GET', !mostrar && reciente ? { v: S.version } : null);
+    // Con el script anterior, ops vacío + datos devuelve la hoja sin modificar filas.
+    let j = r || await api({lectura:true, ops:[], datos:true, v:!mostrar && reciente ? S.version : undefined});
+    if (!r) S.lecturaPost = j.lecturaPost === true;
+    if (!j.sinCambios && !Array.isArray(j.gastos)) throw Error('NOJSON');
     const igual = !!j.sinCambios;
     if (igual) j = Object.assign(store.get('cache', {}), { version: j.version });
     else { j.t = Date.now(); }
@@ -537,11 +637,11 @@ async function sincronizar(mostrar) {
     S.ultimaSync = new Date(); S.online = true; guardarCopiaLocal();
     if (!S.rechazo) { S.error = null; store.set('error', null); }   // el aviso de un rechazo se queda en Ajustes
     if (mostrar) toast('Datos al día');
-    if (igual && !mostrar) pintarEstado(); else render();   // sin cambios no se repinta: no molesta si está escribiendo
+    if (editando() || (igual && !mostrar)) pintarEstado(); else render();   // sin cambios no se repinta: no molesta si está escribiendo
   } catch (e) {
     S.online = false;
     S.error = explicarError(e); store.set('error', S.error);
-    if (S.tab === 'ajustes') vAjustes();
+    if (S.tab === 'ajustes' && !editando()) vAjustes();
     if (String(e.message).includes('CLAVE')) toast('La clave de conexión no es correcta. Revísala en Ajustes.');
     else if (mostrar) toast('Sin conexión. Lo apuntado se enviará después.');
   }
@@ -577,7 +677,7 @@ function descargarCopia(copia) {
 function encolar(op) {
   aplicarLocal(op);
   if (S.demo) return;
-  S.pend.push(op); store.set('pend', S.pend);
+  S.pend.push(op); S.colaVolatil = !store.set('pend', S.pend);
   sincronizar();
 }
 function pintarEstado(modo) {
@@ -658,8 +758,9 @@ function cabecera() {
 }
 function render() {
   cabecera();
-  $$('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $$('nav.tabs button').forEach(b => {const actual=b.dataset.tab===S.tab; b.classList.toggle('on',actual); if(actual)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   ({ apuntar: vApuntar, libreta: vLibreta, anio: vAnio, ajustes: vAjustes })[S.tab]();
+  if(S.tab==='apuntar') actividadMensual();
   pintarEstado();
 }
 function irA(tab) { S.tab = tab; cerrarHoja(); transicion(() => { render(); window.scrollTo(0, 0); }); }
@@ -691,7 +792,7 @@ function vApuntar() {
   const ym = S.mes, arr = delMes(ym);
   const porCat = {}; arr.forEach(g => porCat[g.categoria] = (porCat[g.categoria] || 0) + g.importe);
   const fl = faltan(ym);
-  $('#app').innerHTML = `<div class="view two">
+  $('#app').innerHTML = `<section class="actividad" ><h3>Gastos por mes<small>Ver mes · € ↗</small></h3><div id="actividad"></div></section><div class="view two">
     <div style="display:grid;gap:22px">
       <section>
         <p class="ask">¿Qué has pagado?</p>
@@ -1400,7 +1501,7 @@ function vAjustes() {
       ${S.error ? `<p style="margin:0;padding:10px 12px;border-radius:10px;background:var(--stamp-soft);color:var(--ink)"><b style="color:var(--stamp)">No se ha podido conectar (${esc(S.error[0])})</b><br>${esc(S.error[1])}</p>` : (S.ultimaSync ? '<p style="margin:0"><span class="sello">Conectado</span></p>' : '')}
       <p class="small muted" style="margin:0">Se configura sola al abrir el enlace de instalación. Solo hace falta tocar esto si cambia.</p>
       <div class="field"><label for="aUrl">Dirección del script <span class="muted small">(puedes pegar la que acaba en /exec?k=… y la clave se rellena sola)</span></label><input type="url" id="aUrl" value="${esc(S.cfg?.url || '')}" placeholder="https://script.google.com/macros/s/…/exec"></div>
-      <div class="field"><label for="aK">Clave</label><input type="text" id="aK" value="${esc(S.cfg?.k || '')}" autocomplete="off"></div>
+      <div class="field"><label for="aK">Clave</label><input type="password" id="aK" value="${esc(S.cfg?.k || '')}" autocomplete="off"></div>
       <div class="seg"><button type="button" class="btn go" id="aSave">Guardar y actualizar</button><button type="button" class="btn" id="aSync">Actualizar ahora</button></div>
       <p class="small muted" style="margin:0">${S.ultimaSync ? 'Última actualización: ' + S.ultimaSync.toLocaleString('es-ES') : ''}${S.pend.length ? ' · ' + S.pend.length + ' cambios por enviar' : ''}</p>
     </section>
@@ -1413,16 +1514,16 @@ function vAjustes() {
   $$('[data-letra]').forEach(b => b.onclick = () => { store.set('letra', b.dataset.letra); aplicarLetra(); vAjustes(); });
   $('#aSave').onclick = () => {
     S.borrado = null;
-    S.cfg = partirDireccion($('#aUrl').value, $('#aK').value); store.set('cfg', S.cfg);
-    // la barra de direcciones pasa a llevar la conexión nueva (antes podía quedarse una vieja y deshacer el cambio)
-    history.replaceState(null, '', location.pathname + '?u=' + encodeURIComponent(S.cfg.url) + '&k=' + encodeURIComponent(S.cfg.k));
+    let c; try { c = partirDireccion($('#aUrl').value, $('#aK').value); } catch (_) { toast('Dirección incorrecta'); return; }
+    if (!guardarConexion(c)) return;
+    history.replaceState(null, '', location.pathname); $('#aUrl').removeAttribute('data-editando'); $('#aK').removeAttribute('data-editando');
     S.error = null; store.set('error', null); S.online = true;
-    sincronizar(true).then(() => { if (S.tab === 'ajustes') vAjustes(); });
+    sincronizar(true).then(() => { if (S.tab === 'ajustes' && !editando()) vAjustes(); });
   };
   $('#aSync').onclick = () => sincronizar(true);
   if(S.cfg&&!S.demo){const rechazos=store.get('rechazados:'+JSON.stringify(S.cfg),[]);if(rechazos.length){const p=document.createElement('section');p.className='panel';const h=document.createElement('h3');h.textContent='Cambios rechazados conservados';const b=document.createElement('button');b.className='btn';b.textContent='Descargar '+rechazos.length+' operaciones';b.onclick=()=>descargarCopia({fecha:hoyISO(),operaciones:rechazos});p.append(h,b);$('#app').append(p);}}
   $('#copiaAhora').onclick=()=>descargarCopia({fecha:hoyISO(),gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))});
-  $('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url+'.'+S.cfg.k,[])[+b.dataset.copia]));
+  $$('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url+'.'+S.cfg.k,[])[+b.dataset.copia]));
   if($('#deshacerBorrado')) $('#deshacerBorrado').onclick=()=>{const g=S.borrado; if(!g||S.gastos.some(x=>x.id===g.id))return; S.borrado=null; encolar({accion:'crear',gasto:{id:'G'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:g.fecha,categoria:g.categoria,importe:g.importe,nota:g.nota}});toast('Recuperación pendiente de sincronizar');render();};
 }
 
@@ -1515,7 +1616,7 @@ function arrancar() {
     const c = store.get('cache', null);
     if (c) { S.gastos = c.gastos.map(deFila); S.version = c.version; S.descarga = c.t; }
     S.pend.forEach(aplicarLocal);
-    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg=>{let aviso=false;const mostrar=()=>{if(aviso||!navigator.serviceWorker.controller)return;aviso=true;const b=document.createElement('button');b.type='button';b.className='btn';b.style.cssText='position:fixed;bottom:90px;right:12px;z-index:9999;max-width:85vw';b.textContent='Nueva versión · Actualizar';b.onclick=()=>{if(S.pend.length){toast('Sincroniza los cambios antes de actualizar');return}if(editando()){toast('Termina la edición antes de actualizar');return}if(window.confirm('¿Recargar la aplicación? Guarda primero cualquier edición abierta.'))location.reload()};document.body.append(b)};navigator.serviceWorker.addEventListener('controllerchange',mostrar);reg.update().catch(()=>{})}).catch(e=>console.warn('Actualización no disponible',e));
   }
   render();
   if (!S.demo) { if (S.cfg) sincronizar(); else if (!S.gastos.length) irA('ajustes'); }
