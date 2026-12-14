@@ -12,10 +12,6 @@ jobs:
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.58.2-noble
     timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        motor: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +19,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --ignore-scripts playwright@1.58.2
-      - run: node --test tests/revision.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 428a9b63d81ff3816e00e95f2dc8a6c9ee85b053
+          path: anterior
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts --legacy-peer-deps playwright@1.58.2 jspdf@2.5.1 jspdf-autotable@3.8.2 jszip@3.10.1 xlsx@0.18.5 pdf-lib@1.17.1
+      - run: node tests/exportaciones.cjs
+      - run: node tests/paginas.cjs
+        if: always()
         env:
-          MOTOR: ${{ matrix.motor }}
+          FASE: antes
