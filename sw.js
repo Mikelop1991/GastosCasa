@@ -1,5 +1,5 @@
 // GastosCasa: solo recursos públicos, sin datos ni credenciales de Google.
-const CACHE='gastoscasa-v11';
+const CACHE='gastoscasa-v12';
 const BASE=['./', 'index.html', 'manifest.json', 'plantilla.xlsx', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const PREFIJO='gastoscasa-';
 self.addEventListener('install',e=>{
@@ -13,7 +13,8 @@ self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.a
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url),local=u.origin===location.origin&&u.href.startsWith(self.registration.scope);
  const publico=['fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'].includes(u.hostname);
- const pagina=local&&e.request.mode==='navigate';
+ const pagina=local&&e.request.mode==='navigate'&&['./','index.html'].some(p=>new URL(p,self.registration.scope).pathname===u.pathname);
+ if(local&&!pagina&&(!BASE.some(p=>new URL(p,self.registration.scope).pathname===u.pathname)||u.search))return;
  if(e.request.method!=='GET'||(!local&&!publico)||(!pagina&&u.searchParams.has('k')))return;
  // Los enlaces de instalación contienen la clave: guardar siempre bajo la ruta limpia.
  const clave=pagina?'index.html':e.request;
@@ -21,8 +22,8 @@ self.addEventListener('fetch',e=>{
   const anterior=await c.match(clave);
   try{
    const r=await fetch(pagina?new Request(e.request,{cache:'no-store'}):e.request);
-   if(r.ok){try{await c.put(clave,r.clone())}catch(_){}return r;}
-   return r.status>=500&&anterior?anterior:r;
+   if(r.ok&&(!pagina||(!r.redirected&&/text\/html/i.test(r.headers.get('content-type')||'')))){try{await c.put(clave,r.clone())}catch(_){}return r;}
+   return (r.status>=500||(pagina&&r.ok))&&anterior?anterior:r;
   }catch(e){return anterior||Response.error();}
  }).catch(()=>fetch(e.request).catch(()=>Response.error()));
  e.respondWith(trabajo);
