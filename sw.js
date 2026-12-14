@@ -1,5 +1,5 @@
 // GastosCasa: solo recursos públicos, sin datos ni credenciales de Google.
-const CACHE='gastoscasa-v12';
+const CACHE='gastoscasa-v13';
 const BASE=['./', 'index.html', 'manifest.json', 'plantilla.xlsx', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const PREFIJO='gastoscasa-';
 self.addEventListener('install',e=>{
