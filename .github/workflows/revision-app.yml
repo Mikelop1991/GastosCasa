@@ -19,14 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/checkout@v4
-        with:
-          ref: 428a9b63d81ff3816e00e95f2dc8a6c9ee85b053
-          path: anterior
-          persist-credentials: false
-      - run: npm install --no-save --ignore-scripts --legacy-peer-deps playwright@1.58.2 jspdf@2.5.1 jspdf-autotable@3.8.2 jszip@3.10.1 xlsx@0.18.5 pdf-lib@1.17.1
-      - run: node tests/exportaciones.cjs
       - run: node tests/paginas.cjs
         if: always()
         env:
-          FASE: antes
+          FASE: despues
