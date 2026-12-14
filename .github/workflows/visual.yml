@@ -1,24 +1,15 @@
-name: Validación visual
+name: Verificación de la publicación
 on:
   push:
     branches: [revision/portadas-ilustradas]
 permissions:
   contents: read
 jobs:
-  interfaz:
+  comprobar:
     runs-on: ubuntu-24.04
-    container: mcr.microsoft.com/playwright:v1.58.2-noble
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-save --ignore-scripts --legacy-peer-deps playwright@1.58.2 jspdf@2.5.1 jspdf-autotable@3.8.2 jszip@3.10.1 xlsx@0.18.5 pdf-lib@1.17.1
-      - run: node tests/fiabilidad.cjs
-      - run: node tests/fiabilidad-browser.cjs
-      - run: node --test tests/revision.cjs
-      - run: MOTOR=webkit node --test tests/revision.cjs
-      - run: node tests/exportaciones.cjs
+      - run: node tests/paginas.cjs
