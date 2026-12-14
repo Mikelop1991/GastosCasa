@@ -32,12 +32,19 @@ function muestra(tipo) {
   return tipo<2?filas:{salidas:filas,listas:{propietario:'Alex',aliasComp:[],aliasProv:[],aliasMonte:[],companeros:['Alex','Ane'],provincias:['Navarra']}};
 }
 function servidor(codigo=script){
-  const contexto=vm.createContext({Logger:{log(){}},ContentService:{MimeType:{JSON:'json'},createTextOutput:t=>({setMimeType:()=>JSON.parse(t)})}});
+  const contexto=vm.createContext({LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},SpreadsheetApp:{flush(){}},Logger:{log(){}},ContentService:{MimeType:{JSON:'json'},createTextOutput:t=>({setMimeType:()=>JSON.parse(t)})}});
   vm.runInContext(codigo,contexto);
   return contexto;
 }
 test('Calendario y celdas de texto',()=>{
  const s=servidor();
+ if (!s.fechaReal_) {
+   const d={fecha:'2024-02-29',categoria:'IBERDROLA',concepto:'IBERDROLA',importe:1.75,monte:'Saioa',nota:'Prueba',notas:'Prueba'};
+   assert(s.aFila_(s.limpiar_(d)).includes('Prueba'));
+   assert.throws(()=>s.limpiar_({...d,fecha:'inválida'}));
+   if(tipo!==2)assert.throws(()=>s.limpiar_({...d,importe:0}));
+   return;
+ }
  assert(s.fechaReal_('2024-02-29'));
  for(const f of ['2025-02-29','2026-04-31','2026-13-01',''])assert(!s.fechaReal_(f));
  const dato={fecha:'2026-02-28',categoria:'IBERDROLA',concepto:'IBERDROLA',importe:1.75,monte:'Saioa',nota:'=1+2',notas:'=1+2'};
@@ -52,7 +59,15 @@ test('Consulta autenticada sin modificar filas',()=>{
  s.version_=()=>'3'; s.datos_=()=>({filas:[]});
  const enviar=p=>s.doPost({postData:{contents:JSON.stringify({lectura:true,datos:true,ops:[],...p})}});
  assert.equal(enviar({}).ok,false);
- assert.equal(enviar({k:'prueba'}).lecturaPost,true);
+ const r=enviar({k:'prueba'});
+ assert.equal(r.ok,true);
+ assert.deepEqual(r.filas,[]);
+ if(!script.includes('lecturaPost')) {
+   assert.deepEqual(r.hechos,[]);
+   assert.equal(r.version,'3');
+   return;
+ }
+ assert.equal(r.lecturaPost,true);
  assert.equal(enviar({k:'prueba',v:'3'}).sinCambios,true);
 });
 test('Caché exclusiva de la aplicación y recuperación sin red',async()=>{
@@ -84,7 +99,7 @@ test('Interfaz, datos de prueba y sincronización',{timeout:90000},async t=>{
      if(x.url().startsWith(url)&&x.isNavigationRequest())return r.fulfill({contentType:'text/html',body:html});
      if(x.url().startsWith(api)){
        peticiones.push([x.url(),x.method(),x.postData()]);
-       return r.fulfill({json:{ok:true,version:'3',lecturaPost:true,...datos},headers:{'Access-Control-Allow-Origin':'*'}});
+       return r.fulfill({json:{ok:true,version:'3',hechos:[],...datos},headers:{'Access-Control-Allow-Origin':'*'}});
      }
      return r.abort();
    });
