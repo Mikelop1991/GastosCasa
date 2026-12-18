@@ -2,9 +2,9 @@ name: Fiabilidad y PDF
 on:
   push:
     branches: [main, mejoras-fiabilidad-informes, revision/actividad-y-seguridad]
-    paths: ['index.html','sw.js','Code.gs','tests/fiabilidad*.cjs','.github/workflows/fiabilidad.yml']
+    paths: ['index.html','sw.js','Code.gs','tests/*.cjs','.github/workflows/fiabilidad.yml']
   pull_request:
-    paths: ['index.html','sw.js','Code.gs','tests/fiabilidad*.cjs','.github/workflows/fiabilidad.yml']
+    paths: ['index.html','sw.js','Code.gs','tests/*.cjs','.github/workflows/fiabilidad.yml']
 permissions:
   contents: read
 jobs:
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: node tests/static-check.cjs
       - run: node tests/fiabilidad.cjs
   navegador:
     runs-on: ubuntu-24.04
@@ -27,5 +28,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --package-lock=false playwright@1.58.2 jspdf@2.5.1 jspdf-autotable@3.8.2
+      - run: npm install --no-save --package-lock=false playwright@1.58.2 jszip@3.10.1 jspdf@4.2.1 jspdf-autotable@5.0.9
       - run: node tests/fiabilidad-browser.cjs

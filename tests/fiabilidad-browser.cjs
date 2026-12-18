@@ -4,11 +4,45 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 async function check(browser,base,mobile){
  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1366,height:900},isMobile:mobile,hasTouch:mobile,acceptDownloads:true});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await context.route('**/*',async r=>{const u=r.request().url();if(u.startsWith(base))return r.continue();if(u.includes('/jspdf/2.5.1/'))return r.fulfill({path:path.join(root,'node_modules/jspdf/dist/jspdf.umd.min.js'),contentType:'application/javascript'});if(u.includes('/jspdf-autotable/3.8.2/'))return r.fulfill({path:path.join(root,'node_modules/jspdf-autotable/dist/jspdf.plugin.autotable.min.js'),contentType:'application/javascript'});return r.abort();});
+ await context.route('**/*',async r=>{const u=r.request().url();if(u.includes('/jszip/3.10.1/'))return r.fulfill({path:path.join(root,'node_modules/jszip/dist/jszip.min.js'),contentType:'application/javascript'});if(u.startsWith(base))return r.continue();if(u.includes('/jspdf@4.2.1/'))return r.fulfill({path:path.join(root,'node_modules/jspdf/dist/jspdf.umd.min.js'),headers:{'Access-Control-Allow-Origin':'*'},contentType:'application/javascript'});if(u.includes('/jspdf-autotable@5.0.9/'))return r.fulfill({path:path.join(root,'node_modules/jspdf-autotable/dist/jspdf.plugin.autotable.min.js'),headers:{'Access-Control-Allow-Origin':'*'},contentType:'application/javascript'});return r.abort();});
  await page.addInitScript(()=>{const d=new Date(),ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),f=ym+'-03',g=ym+'-05';
  window.GASTOS_DEMO=[['G1',f,'COMPRA',12.5,'Prueba'],['G2',g,'IBERDROLA',55.25,'Recibo ficticio']];
  });
  await page.goto(base);await page.locator('#app .view').first().waitFor();
+ await page.locator('.pulso').waitFor();
+ assert.equal(await page.evaluate(()=>{
+   const lista=()=>S.gastos;
+   const n=lista().length, item={...lista()[0],id:'TEST',nota:'alta'};
+   const crear={accion:'crear',gasto:item};
+   aplicarLocal(crear);aplicarLocal(crear);
+   if(lista().length!==n+1)return false;
+   aplicarLocal({accion:'editar',gasto:{...item,nota:'edición'}});
+   if(!lista().some(g=>g.id==='TEST'&&g.nota==='edición'))return false;
+   aplicarLocal({accion:'borrar',id:'TEST'});
+   return lista().length===n;
+ }),true);
+
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ for(const selector of ['anadirGasto']){
+   await page.locator('#'+selector).click();
+   await page.locator('dialog.eleccion [data-alta]').first().click();
+   await page.locator('.sheet #fImp').waitFor();
+   await page.locator('.sheet .x').click();
+   assert.equal(await page.locator('.sheet').count(),0);
+ }
+ await page.locator('#irLista').first().click();
+ await page.waitForFunction(()=>S.tab!=='apuntar');
+ await page.locator('nav.tabs [data-tab="ajustes"]').click();
+ await page.locator('#estadoLocal').waitFor();
+ for(const modo of ['dark','light','auto']){
+   const control=page.locator('[data-modo="'+modo+'"]');
+   await control.click();
+   assert.equal(await control.getAttribute('aria-pressed'),'true');
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme||'auto'),modo);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ console.log('Navegación y selector de apariencia verificados');
+ assert.match(await page.locator('#estadoLocal').textContent(),/pendientes/);
  await page.locator('nav.tabs [data-tab="libreta"]').click();
  await page.locator('#calPagos summary').click();await page.locator('[data-cal-dia="3"]').click();assert.match(await page.locator('#calPagoDetalle').textContent(),/12,50/);
  const ym=await page.evaluate(()=>S.mes);
@@ -19,6 +53,13 @@ async function check(browser,base,mobile){
  await page.evaluate(()=>{S.demo=false;S.cfg=null;});
  const boton='#pdfBtn';
  const dl=page.waitForEvent('download',{timeout:25000});await page.locator(boton).click();const download=await dl,p=await download.path();const bytes=fs.readFileSync(p);assert.equal(bytes.subarray(0,4).toString(),'%PDF');assert.ok(bytes.length>2000);assert.deepEqual(errors,[]);
- console.log((mobile?'Móvil WebKit':'Escritorio Chromium')+': navegación, funciones nuevas y PDF real ('+bytes.length+' bytes) correctos');await context.close();
+ const excel=page.waitForEvent('download',{timeout:12000});
+ await page.evaluate(()=>exportarExcel(+S.mes.slice(0,4)));
+ const workbook=await require('jszip').loadAsync(fs.readFileSync(await (await excel).path()),{checkCRC32:true});
+ assert.ok(workbook.file('xl/workbook.xml'));
+ const sheets=await Promise.all(workbook.file(/^xl\/worksheets\/sheet\d+.xml$/).map(f=>f.async('string')));
+ assert.ok(sheets.some(s=>s.includes('55.25')));
+ console.log('Excel generado y verificado',sheets.length);
+ console.log((mobile?'Móvil WebKit':'Escritorio Chromium')+': navegación, funciones nuevas y PDF real ('+bytes.length+' bytes) correctos');assert.deepEqual(errors,[]);await context.close();
 }
 (async()=>{await new Promise(ok=>server.listen(0,'127.0.0.1',ok));const base='http://127.0.0.1:'+server.address().port+'/';try{for(const [engine,mobile] of [[chromium,false],[webkit,true]]){const b=await engine.launch({headless:true});try{await check(b,base,mobile)}finally{await b.close()}}}finally{server.close()}})().catch(e=>{console.error(e);process.exitCode=1;});
