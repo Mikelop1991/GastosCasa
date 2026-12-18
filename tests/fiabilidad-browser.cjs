@@ -23,10 +23,25 @@ async function check(browser,base,mobile){
  }),true);
 
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ for(const selector of ['anadirGasto']){
+   await page.locator('#'+selector).click();
+   await page.locator('dialog.eleccion [data-alta]').first().click();
+   await page.locator('.sheet #fImp').waitFor();
+   await page.locator('.sheet .x').click();
+   assert.equal(await page.locator('.sheet').count(),0);
+ }
  await page.locator('#irLista').first().click();
  await page.waitForFunction(()=>S.tab!=='apuntar');
  await page.locator('nav.tabs [data-tab="ajustes"]').click();
  await page.locator('#estadoLocal').waitFor();
+ for(const modo of ['dark','light','auto']){
+   const control=page.locator('[data-modo="'+modo+'"]');
+   await control.click();
+   assert.equal(await control.getAttribute('aria-pressed'),'true');
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme||'auto'),modo);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ console.log('Navegación y selector de apariencia verificados');
  assert.match(await page.locator('#estadoLocal').textContent(),/pendientes/);
  await page.locator('nav.tabs [data-tab="libreta"]').click();
  await page.locator('#calPagos summary').click();await page.locator('[data-cal-dia="3"]').click();assert.match(await page.locator('#calPagoDetalle').textContent(),/12,50/);
