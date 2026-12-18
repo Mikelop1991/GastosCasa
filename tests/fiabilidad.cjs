@@ -21,6 +21,11 @@ const mockAPI=new Function('fetch',`const S={cfg:{url:'https://script.google.com
  await assert.rejects(mockAPI(async()=>({ok:true,text:async()=>'{"dato":1}'}))({lectura:true,datos:true,ops:[]}),/NOJSON/);
  assert.equal((await mockAPI(async()=>({ok:true,text:async()=>'{"ok":true,"hechos":[]}'}))({ops:[]})).ok,true);
  const simulate=new Function('source',`return async(mode,url,nav=true)=>{const Request=class{constructor(req,opts){this.url=req.url;this.opts=opts}};const handlers={},old={ok:true,tag:'cache'},fresh={ok:true,headers:{get:()=> 'text/html'},tag:'red',clone(){return this}},self={registration:{scope:'https://test/app/'},addEventListener:(k,fn)=>handlers[k]=fn},location={origin:'https://test'},keys=[],caches={open:async()=>({match:async()=>old,put:async(k)=>keys.push(k)})};let calls=0;const fetch=async()=>{calls++;if(mode==='offline')throw Error('offline');if(mode==='503')return {ok:false,status:503};return fresh};eval(source);let result;handlers.fetch({request:{url,method:'GET',mode:nav?'navigate':'same-origin'},respondWith:p=>result=p});if(!result)return {ignored:true};const r=await result;return {tag:r.tag,calls,keys};}`)(sw);
+ assert.equal((await simulate('online','https://cdnjs.cloudflare.com/ajax/libs/otra.js',false)).ignored,true);
+ assert.equal((await simulate('online','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js?extra=1',false)).ignored,true);
+ assert.equal((await simulate('online','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',false)).calls,0);
+ assert.equal((await simulate('online','https://test/app/icon-192.png',false)).calls,0);
+ assert.equal((await simulate('online','https://test/app/index.html',true)).calls,1);
  const online=await simulate('online','https://test/app/?u=x&k=secret');
  assert.equal(online.tag,'red');assert.deepEqual(online.keys,['index.html']);
  const offline=await simulate('offline','https://test/app/?u=x&k=secret');
@@ -29,7 +34,7 @@ const mockAPI=new Function('fetch',`const S={cfg:{url:'https://script.google.com
  assert.equal((await simulate('503','https://test/app/asset.js',false)).ignored,true);
  assert.equal((await simulate('online','https://script.google.com/macros/s/test/exec?k=secret',false)).ignored,true);
  assert.equal((await simulate('online','https://test/other/index.html',false)).ignored,true);
- console.log('Sintaxis, cola parcial, almacenamiento, rechazo, actualización y aislamiento: 17 comprobaciones correctas.');
+ console.log('Sintaxis, cola parcial, almacenamiento, rechazo, actualización y aislamiento: 22 comprobaciones correctas.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
 const resolver=new Function('store','api',html.slice(html.indexOf('async function resolverLectura'),html.indexOf('function estadoLocal'))+';return resolverLectura');
