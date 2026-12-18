@@ -52,6 +52,27 @@ function subirVersion_() { PropertiesService.getScriptProperties().setProperty('
 /** Se ejecuta solo al editar la hoja a mano: así la app se entera del cambio. */
 function onEdit() { try { subirVersion_(); } catch (err) { /* sin permiso en este contexto: la app refresca igual cada 10 min */ } }
 
+// Comparar antes de escribir, dentro del bloqueo. Los clientes anteriores
+// siguen enviando operaciones sin instantánea.
+function conflictos_(ops, leer) {
+  const bloqueados = new Set();
+  if (!ops.some(op => op && Array.isArray(op.anterior))) return bloqueados;
+  const filas = new Map(leer().map(f => [String(f[0]), f]));
+  const grupos = new Set();
+  const id = op => String(op.id || (op.gasto && op.gasto.id) || '');
+  const grupo = op => {
+    return id(op);
+  };
+  ops.forEach(op => {
+    if (!op || !Array.isArray(op.anterior)) return;
+    const actual = filas.get(id(op));
+    if (!actual && op.accion === 'borrar') return;
+    if (JSON.stringify(actual) !== JSON.stringify(op.anterior)) grupos.add(grupo(op));
+  });
+  ops.forEach(op => { if (op && grupos.has(grupo(op))) bloqueados.add(op); });
+  return bloqueados;
+}
+
 function doPost(e) {
   return responder_(() => {
     const p = JSON.parse(e.postData.contents);
@@ -59,8 +80,22 @@ function doPost(e) {
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(20000)) throw new Error('OCUPADO');
     try {
+      // La ruta abreviada nunca acepta escrituras junto con una lectura.
+      if (p.lectura === true) {
+        if (!Array.isArray(p.ops) || p.ops.length) throw Error('Lectura incompatible con cambios');
+        const version = version_();
+        const base = {ok:true, lecturaPost:true, version, hora:new Date().toISOString()};
+        if (p.v && p.v === version) return Object.assign(base, {sinCambios:true});
+        return Object.assign(base, datos_());
+      }
       // cada apunte por separado: si uno falla, los demás se guardan igual y la app sabe cuál no entró
-      const hechos = (p.ops || [p]).map(op => {
+      const ops = p.ops || [p];
+      let conflictos;
+      try { conflictos = conflictos_(ops, leerGastos_); }
+      catch (err) { throw Error('OCUPADO: no se pudo verificar el estado anterior'); }
+      const hechos = ops.map(op => {
+        if (conflictos.has(op)) return {ok:false, accion:op.accion,
+          error:'Conflicto de edición. Revisa los cambios rechazados en Ajustes.'};
         try { return Object.assign({ ok: true }, aplicar_(op)); }
         catch (err) { return { ok: false, accion: op && op.accion, error: String(err.message || err) }; }
       });
@@ -110,12 +145,18 @@ function aplicar_(op) {
   throw new Error('Acción desconocida');
 }
 
+function fechaReal_(valor) {
+  if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const d = new Date(valor + 'T00:00:00Z');
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === valor;
+}
+
 function limpiar_(g) {
   const cat = String(g.categoria || '').toUpperCase().trim();
   if (CATEGORIAS.indexOf(cat) < 0) throw new Error('Categoría desconocida: ' + g.categoria);
   const importe = Math.round(Number(g.importe) * 100) / 100;
   if (!isFinite(importe) || importe === 0) throw new Error('Importe no válido');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(g.fecha || ''))) throw new Error('Fecha no válida');
+  if (!fechaReal_(g.fecha)) throw new Error('Fecha no válida');
   return { id: g.id || '', fecha: g.fecha, categoria: cat, importe: importe, nota: String(g.nota || '').slice(0, 200) };
 }
 
@@ -135,6 +176,8 @@ function aFila_(g) {
     const x = g[c];
     if (x === undefined || x === null) return '';
     if (c === 'fecha') { const p = String(x).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+    // Sheets interpreta como fórmula las cadenas que comienzan con igual.
+    if (typeof x === 'string' && x.startsWith('=')) return "'" + x;
     return x;
   });
 }

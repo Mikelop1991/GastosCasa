@@ -478,6 +478,36 @@ nav.tabs button[data-tab].on{box-shadow:none}
 .sheet .importe input:focus{box-shadow:none}
 
 </style>
+<style>
+#app .pulso{grid-column:1/-1;min-width:0;display:block;text-align:left;background:linear-gradient(125deg,#103c36,#146050);color:white;border-radius:20px;padding:15px 17px;margin-bottom:12px;line-height:1.35;overflow-wrap:anywhere}
+.pulso header,.pulso .linea{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;background:none;color:inherit;padding:0;box-shadow:none;font-size:.86rem}
+.pulso summary::before{content:'＋';margin-right:8px}
+.pulso details[open] summary::before{content:'−'}
+.sheet .sheet-head{gap:10px;padding-block:8px}
+.sheet .x,.sheet .chip{min-height:44px;min-width:44px}
+.sheet :is(input,textarea,select){scroll-margin:20px}
+.sheet h2,.sheet .chip,.detail .kv dd{overflow-wrap:anywhere;min-width:0}
+.sheet:focus{outline:none}
+@media(max-width:480px){.sheet input:not([inputmode=decimal]),.sheet select,.sheet textarea{font-size: max(16px,1rem)}}
+.pulso strong{font-size:1.13rem;letter-spacing:-.02em}
+.pulso button{color:inherit;background:#ffffff1a;border:1px solid #ffffff50;min-height:44px;border-radius:15px;padding:6px 12px;font:inherit;cursor:pointer}
+.pulso .linea{padding-top:7px}
+.pulso .linea b{font-variant-numeric:tabular-nums}
+.pulso .cinta{display:flex;gap:3px;height:9px;border-radius:9px;overflow:hidden;margin:12px 0 4px}
+.pulso details,.pulso details summary{color:white;background:transparent}
+.pulso summary{cursor:pointer;padding:12px 0 4px;font-size:.88rem}
+.pulso .meses{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:12px}
+.pulso .meses button{padding:5px 0;font-size:.77rem;border-radius:10px}
+.pulso .meses b{display:block;font-size:1rem}
+.pulso .meses .activo{background:#ffdf9c;color:#163444}
+.pulso small{display:block;margin-top:6px;font-size:.81rem}
+#app .edicion{padding:16px;border:1px solid var(--borde);border-left:5px solid var(--tono);border-radius:16px;background:var(--base);color:var(--ink);margin:14px 0;line-height:1.5}
+.edicion output{display:block;font-weight:600}
+:focus-visible{outline:3px solid var(--tono);outline-offset:3px}
+.pulso :focus-visible{outline-color:white}
+@media(min-width:950px){#app>.actividad:has(.pulso){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}#app>.actividad .pulso{grid-row:1/3;grid-column:1;margin:0}#app>.actividad :is(h3,#actividad){grid-column:2}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition-duration:0s!important;animation-duration:.01ms!important}}
+</style>
 </head>
 <body>
 <div class="demo" id="demoBanner" hidden>Versión de prueba con los gastos de 2026. Lo que apuntes aquí no se guarda en Google.</div>
@@ -565,13 +595,26 @@ const mesDe = iso => String(iso).slice(0, 7);
 const mesHoy = () => hoyISO().slice(0, 7);
 const mover = (ym, n) => { let [y, m] = ym.split('-').map(Number); m += n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return `${y}-${pad(m)}`; };
 const nombreMes = ym => { const [y, m] = ym.split('-').map(Number); return MESES_L[m - 1][0].toUpperCase() + MESES_L[m - 1].slice(1) + ' ' + y; };
-const eur = (n, dec = 2) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: true });
+const formatosEuro=new Map();
+function eur(n,dec=2){
+  if(!formatosEuro.has(dec))formatosEuro.set(dec,new Intl.NumberFormat('es-ES',{
+    minimumFractionDigits:dec,maximumFractionDigits:dec,useGrouping:true
+  }));
+  return formatosEuro.get(dec).format(Number(n||0));
+}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const S = { vista: 'anio', cmpCat: '', cmpA: '', cmpB: '', cmpMes: null, busca: '', error: store.get('error', null), gastos: [], pend: [], cfg: store.get('cfg', null), demo: false, tab: 'apuntar', mes: mesHoy(), online: true, ultimaSync: null, nuevo: null };
 S.xlDesde = 1; S.xlHasta = 12;
 const periodoTxt = (d, h) => d === 1 && h === 12 ? '' : d === h ? MESES_L[d - 1] : MESES_L[d - 1] + '-' + MESES_L[h - 1];
 const nombreXl = (y, d, h) => `Descargar Excel · ${periodoTxt(d, h) ? periodoTxt(d, h).replace('-', ' a ') : 'año entero'} ${y}`;
-const deFila = r => ({ id: String(r[0]), fecha: String(r[1]).slice(0, 10), categoria: String(r[2]).toUpperCase(), importe: Math.round(Number(r[3]) * 100) / 100, nota: String(r[4] || '') });
+// La instantánea de lectura no forma parte de los objetos exportados.
+const origenFilas=new WeakMap();
+function deFila(r){
+  const dato=convertirFila(r);
+  origenFilas.set(dato,r);
+  return dato;
+}
+const convertirFila = r => ({ id: String(r[0]), fecha: String(r[1]).slice(0, 10), categoria: String(r[2]).toUpperCase(), importe: Math.round(Number(r[3]) * 100) / 100, nota: String(r[4] || '') });
 
 /* importes escritos de cualquier manera: "12,5", "12.50 €", "1.234,56", "12'5", "-3" */
 function leerImporte(txt) {
@@ -649,7 +692,63 @@ window.addEventListener('beforeunload', e => {
   }
 });
 let segundaSerie = false;
+// Una respuesta abreviada solo es válida junto con su propia instantánea.
+async function resolverLectura(j, campo) {
+  if (j.sinCambios) {
+    const copia = store.get('cache', null);
+    if (copia && copia.version && copia.version === j.version &&
+        Array.isArray(copia[campo]) && (campo !== 'salidas' || copia.listas)) {
+      return {datos:copia, igual:true};
+    }
+    j = await api({lectura:true, ops:[], datos:true});
+  }
+  if (j.sinCambios || !Array.isArray(j[campo]) || (campo === 'salidas' && !j.listas)) throw Error('NOJSON');
+  return {datos:{...j,t:Date.now()}, igual:false};
+}
+
+function estadoLocal(){
+  const el=document.getElementById('estadoLocal');
+  if(!el)return;
+  const red=S.demo?'Demostración':!navigator.onLine?'Sin red':!S.cfg?'Sin configurar':!S.online?'Sin conexión con Google':S.ultimaSync?'En línea':'Pendiente de verificar';
+  el.textContent=[red,S.pend.length+' pendientes',S.colaVolatil?'Cola sin guardar':'',S.sinCopia?'Copia local desactualizada':'',S.falloHistorial?'No se pudo guardar la copia diaria':''].filter(Boolean).join(' · ');
+}
+window.addEventListener('offline',estadoLocal);
+window.addEventListener('online',estadoLocal);
+window.addEventListener('beforeunload',e=>{
+  if(S.colaVolatil && S.pend.length){e.preventDefault();e.returnValue='';}
+});
+function pintarPulso(){
+  const zona=document.querySelector('.actividad');
+  const lista=delMes(S.mes),prev=delMes(mover(S.mes,-1));
+  const dinero=n=>eur(n)+' €';
+  const linea=(k,v)=>`<div class="linea"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+  const cinta=(valores,colores)=>`<div class="cinta" aria-hidden="true">${valores.map((v,i)=>v>0?`<span style="flex:${v};background:${colores[i]}"></span>`:'').join('')}</div>`;
+  const titulo='Peso por categoría';
+  const grupos=new Map();
+  for(const g of lista)grupos.set(g.categoria,(grupos.get(g.categoria)||0)+Math.round(g.importe*100));
+  const orden=[...grupos].sort((a,b)=>b[1]-a[1]);
+  const top=orden.slice(0,2);
+  if(orden.length>2)top.push(['Resto',orden.slice(2).reduce((a,g)=>a+g[1],0)]);
+  const colores=['#85f0cc','#ffda91','#c6bdff'];
+  const antiguos=new Set(prev.map(x=>x.categoria));
+  const haceDos=new Set(delMes(mover(S.mes,-2)).map(x=>x.categoria));
+  const habituales=orden.filter(([k])=>antiguos.has(k)&&haceDos.has(k));
+  const cuerpo=cinta(top.map(x=>x[1]),colores)+top.map(([k,v],i)=>linea(k,dinero(v/100)).replace('<span>',`<span style="border-left:5px solid ${colores[i]};padding-left:7px">`)).join('')+
+    (prev.length?linea('Mes anterior',dinero(suma(prev))):'')+
+    (habituales.length?`<small>En tres meses seguidos · ${esc(habituales.map(x=>x[0]).join(', '))}</small>`:'');
+  const detalle=lista.sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,4).map(g=>linea(g.fecha.slice(8)+' · '+g.categoria,dinero(g.importe))).join('');
+
+  zona.insertAdjacentHTML('afterbegin',`<div class="pulso"><header><strong>${titulo}</strong><button type="button" id="irLista">Ver mes →</button></header>
+    ${lista.length?cuerpo:'<small>Sin registros este mes</small>'}
+    ${detalle?`<details><summary>Últimos apuntes</summary>${detalle}</details>`:''}</div>`);
+  $('#irLista').onclick=()=>irA('libreta');
+}
+
+const valorCorto=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0,notation:'compact'});
+const mesAbreviado=new Intl.DateTimeFormat('es-ES',{month:'short'});
+const mesCompleto=new Intl.DateTimeFormat('es-ES',{month:'long',year:'numeric'});
 function actividadMensual() {
+  if(document.querySelector(".actividad") && !document.querySelector(".pulso")) pintarPulso();
   const zona = document.getElementById('actividad');
   if (!zona) return;
   const cambiar = zona.parentElement.querySelector('.alternar');
@@ -669,14 +768,14 @@ function actividadMensual() {
     const b = document.createElement('button');
     b.type = 'button';
     const fecha = new Date(d.mes+'-01T12:00:00');
-    const nombre = fecha.toLocaleString('es-ES',{month:'short'}).replace('.','');
-    b.title = fecha.toLocaleString('es-ES',{month:'long',year:'numeric'}) + ' · ' + d.detalle;
+    const nombre = mesAbreviado.format(fecha).replace('.','');
+    b.title = mesCompleto.format(fecha) + ' · ' + d.detalle;
     b.setAttribute('aria-label',b.title);
     b.className = d.valor<0 ? 'negativo' : '';
     const barra = document.createElement('i');
     barra.style.height = (2+Math.round(Math.abs(d.valor)*30/max))+'px';
     const dato = document.createElement('strong');
-    dato.textContent = d.valor.toLocaleString('es-ES',{maximumFractionDigits:0,notation:Math.abs(d.valor)>=10000?'compact':'standard'});
+    dato.textContent = Math.abs(d.valor)>=10000?valorCorto.format(d.valor):eur(d.valor,0);
     b.append(dato,barra,nombre);
     b.setAttribute('aria-label','Abrir '+b.title);
     b.onclick = () => { S.mes = d.mes; S.busca=''; S.filtro='todo'; irA('libreta') };
@@ -763,17 +862,16 @@ async function sincronizar(mostrar) {
     // Con el script anterior, ops vacío + datos devuelve la hoja sin modificar filas.
     let j = r || await api({lectura:true, ops:[], datos:true, v:!mostrar && reciente ? S.version : undefined});
     if (!r) S.lecturaPost = j.lecturaPost === true;
-    if (!j.sinCambios && !Array.isArray(j.gastos)) throw Error('NOJSON');
-    const igual = !!j.sinCambios;
-    if (igual) j = Object.assign(store.get('cache', {}), { version: j.version });
-    else { j.t = Date.now(); }
+    const lectura = await resolverLectura(j, 'gastos');
+    const igual = lectura.igual; j = lectura.datos;
     S.version = j.version; S.descarga = j.t;
     S.gastos = j.gastos.map(deFila);
     S.pend.forEach(aplicarLocal);   // lo apuntado mientras se descargaban los datos
-    store.set('cache', Object.assign({ gastos: j.gastos, hora: j.hora }, { version: j.version, t: j.t }));
+    S.sinCopia = !igual && !store.set('cache', Object.assign({ gastos: j.gastos, hora: j.hora }, { version: j.version, t: j.t }));
+    if(S.sinCopia) toast("No se pudo actualizar la copia local. Comprueba el espacio disponible.");
     S.ultimaSync = new Date(); S.online = true; guardarCopiaLocal();
     if (!S.rechazo) { S.error = null; store.set('error', null); }   // el aviso de un rechazo se queda en Ajustes
-    if (mostrar) toast('Datos al día');
+    if (mostrar && !S.sinCopia && !S.rechazo) toast('Datos al día');
     if (editando() || (igual && !mostrar)) pintarEstado(); else render();   // sin cambios no se repinta: no molesta si está escribiendo
   } catch (e) {
     S.online = false;
@@ -798,7 +896,7 @@ function explicarError(e) {
   return [hora, m];
 }
 function aplicarLocal(op) {
-  if (op.accion === 'crear') S.gastos.push(Object.assign({ _local: true }, op.gasto));
+  if (op.accion === 'crear' && !S.gastos.some(x=>x.id===op.gasto.id)) S.gastos.push(Object.assign({ _local: true }, op.gasto));
   if (op.accion === 'editar') S.gastos = S.gastos.map(x => x.id === op.gasto.id ? Object.assign({ _local: true }, op.gasto) : x);
   if (op.accion === 'borrar') S.gastos = S.gastos.filter(x => x.id !== op.id);
 }
@@ -806,18 +904,25 @@ function guardarCopiaLocal() {
   if(S.demo || !S.cfg || !S.online || S.pend.length || !S.ultimaSync) return;
   const key='copias.'+S.cfg.url+'.'+S.cfg.k; const hoy=hoyISO(); const copias=store.get(key,[]);
   if(copias[0]?.fecha===hoy) return;
-  store.set(key,[{fecha:hoy,gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))},...copias].slice(0,7));
+  S.falloHistorial=!store.set(key,[{fecha:hoy,gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))},...copias].slice(0,7));
 }
 function descargarCopia(copia) {
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(copia,null,2)],{type:'application/json'})); a.download='GastosCasa-'+copia.fecha+'.json'; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
 }
 function encolar(op) {
+  for(const cambio of [op]){
+    if(!['editar','borrar'].includes(cambio.accion))continue;
+    const id=cambio.id||cambio.gasto?.id;
+    const previo=S.gastos.find(g=>g.id===id);
+    if(origenFilas.has(previo))cambio.anterior=origenFilas.get(previo);
+  }
   aplicarLocal(op);
   if (S.demo) return;
   S.pend.push(op); S.colaVolatil = !store.set('pend', S.pend);
   sincronizar();
 }
 function pintarEstado(modo) {
+  estadoLocal();
   const p = $('#syncPill'); if (!p) return;
   p.classList.toggle('busy', modo === 'sync');
   p.classList.toggle('off', !S.demo && (!S.cfg || !S.online || S.pend.length > 0));
@@ -826,7 +931,12 @@ function pintarEstado(modo) {
 }
 
 /* ====================== cálculos ====================== */
-const delMes = ym => S.gastos.filter(g => mesDe(g.fecha) === ym);
+// Índice limitado a un renderizado. Cada vista puede ordenar su propia copia.
+let porMesActual=null;
+function delMes(ym){
+  if(porMesActual)return (porMesActual.get(ym)||[]).slice();
+  return S.gastos.filter(g => mesDe(g.fecha) === ym);
+}
 const suma = arr => Math.round(arr.reduce((a, g) => a + g.importe, 0) * 100) / 100;
 function mediaAnual(y) {
   // media de los meses del año con algún gasto (como la hoja RESUMEN)
@@ -893,7 +1003,18 @@ function cabecera() {
     : media && Math.abs(dif) >= 0.5 ? `<span class="${dif > 0 ? 'up' : 'down'}">${dif > 0 ? '▲' : '▼'} <b class="num">${eur(Math.abs(dif))} €</b></span> ${dif > 0 ? 'por encima' : 'por debajo'} de la media de ${y}`
     : `En la media de ${y}`;
 }
-function render() {
+function render(){
+  porMesActual=new Map();
+  try{
+    for(const g of S.gastos){
+      const mes=mesDe(g.fecha);
+      if(!porMesActual.has(mes))porMesActual.set(mes,[]);
+      porMesActual.get(mes).push(g);
+    }
+    pintarVista();
+  }finally{porMesActual=null}
+}
+function pintarVista() {
   cabecera();
   $$('nav.tabs button').forEach(b => {const actual=b.dataset.tab===S.tab; b.classList.toggle('on',actual); if(actual)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   ({ apuntar: vApuntar, libreta: vLibreta, anio: vAnio, ajustes: vAjustes })[S.tab]();
@@ -1272,11 +1393,11 @@ async function informePdf(desde, hasta) {
   if (S.demo) { toast('En la versión de prueba no se descarga.'); return; }
   const b = $('#pdfBtn'); const txt = b.textContent; b.disabled = true; b.textContent = 'Preparando el PDF…';
   try {
-    await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'jspdf');
-    await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js', '__gcAutotable');
+    await cargarScript('https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js', 'jspdf');
+    await cargarScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js', '__gcAutotable');
     window.__gcAutotable = true;
     const d = datosInforme(desde, hasta), ico = await iconoPng();
-    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const doc = new window.jspdf.jsPDF({ compress:true, unit: 'mm', format: 'a4', orientation: 'portrait' });
     const C_ = { ink: [18, 58, 51], ink2: [74, 100, 93], rule: [205, 222, 213], paper: [232, 240, 235], band: [18, 58, 51], a: [19, 134, 106], b: [167, 128, 44], otros: [185, 203, 195], up: [179, 38, 47], down: [19, 134, 106], gold: [167, 128, 44] };
     const L = 14, W = 182, R = L + W, num = v => eur(v) + ' €', col = k => doc.setTextColor(...C_[k]);
     const periodo = d.desde === d.hasta ? nombreMesL(d.desde) : `de ${nombreMesL(d.desde)} a ${nombreMesL(d.hasta)}`;
@@ -1348,14 +1469,14 @@ async function informePdf(desde, hasta) {
       const yy = titulo('Mes a mes', y);
       const mxv = Math.max(1, ...d.tm.map(x => x.v));
       doc.autoTable({ startY: yy + 0.5, margin: { left: L, top: 16 }, tableWidth: half, theme: 'plain', styles: estilo, headStyles: cab, footStyles: pie,
-        head: [['MES', '', 'TOTAL']], body: d.tm.map(x => [MESES_L[+x.m.slice(5) - 1], '', x.futuro ? '·' : x.v ? num(x.v) : '—']),
+        head: [['MES', '', 'TOTAL']], body: d.tm.map(x => [MESES_L[+x.m.slice(5) - 1], '', x.v ? num(x.v) : x.futuro ? '·' : '—']),
         foot: [['Total', '', num(d.total)]], columnStyles: { 1: { cellWidth: 30 }, 2: { halign: 'right' } },
         didParseCell: c => { if (c.column.index === 2) c.cell.styles.halign = 'right'; },
         didDrawCell: c => { if (c.section === 'body' && c.column.index === 1) { const v = d.tm[c.row.index].v; if (v) { doc.setFillColor(...C_.a); doc.roundedRect(c.cell.x + 1, c.cell.y + c.cell.height / 2 - 1.3, Math.max(0.8, (c.cell.width - 2) * v / mxv), 2.6, 0.6, 0.6, 'F'); } } } });
       const f1 = doc.lastAutoTable.finalY;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(12); col('ink'); doc.text('Por concepto', L + half + 8, y); doc.setLineWidth(0.5); doc.line(L + half + 8, y + 1.8, R, y + 1.8);
       doc.autoTable({ startY: yy + 0.5, margin: { left: L + half + 8, top: 16 }, tableWidth: half, theme: 'plain', styles: estilo, headStyles: cab, footStyles: pie,
-        head: [['CONCEPTO', 'IMPORTE', '%']], body: d.cats.length ? d.cats.map(x => [x.c.n, num(x.v), Math.round(x.v / d.total * 100) + ' %']) : [['Nada en este periodo', '', '']],
+        head: [['CONCEPTO', 'IMPORTE', '%']], body: d.cats.length ? d.cats.map(x => [x.c.n, num(x.v), d.total ? Math.round(x.v / d.total * 100) + ' %' : '—']) : [['Nada en este periodo', '', '']],
         foot: [['Total', num(d.total), '']], columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right', cellWidth: 13 } },
         didParseCell: c => { if (c.column.index > 0) c.cell.styles.halign = 'right'; } });
       y = Math.max(f1, doc.lastAutoTable.finalY) + 7;
@@ -1373,9 +1494,36 @@ async function informePdf(desde, hasta) {
     }
     // Anexo de movimientos registrados, sin estimaciones.
     const movimientos=S.gastos.filter(g=>d.ms.includes(mesDe(g.fecha))).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+    if(!d.varios && movimientos.length){
+      if(y>219){doc.addPage();y=18;}
+      const diario=d.ms.length===1;
+      const valores=diario?Array(new Date(+d.desde.slice(0,4),+d.desde.slice(5),0).getDate()).fill(0):d.tm.map(x=>x.v);
+      if(diario)for(const g of movimientos)valores[+g.fecha.slice(8)-1]+=g.importe;
+      y=titulo(diario?'Gasto por día (€)':'Evolución mensual (€)',y+4);
+      const max=Math.max(1,...valores.map(Math.abs)),paso=W/valores.length;
+      const negativo=valores.some(v=>v<0),base=y+(negativo?22:36);
+      doc.setDrawColor(...C_.ink2);doc.setLineWidth(.15);doc.line(L,base,L+W,base);
+      doc.setFontSize(7);doc.setFont('helvetica','normal');
+      valores.forEach((v,i)=>{
+        const x=L+(i+.5)*paso,h=v/max*(negativo?16:30);
+        doc.setFillColor(...(v<0?C_.up:C_.a));
+        if(v)doc.rect(x-paso*.32,base-Math.max(0,h),paso*.64,Math.abs(h),'F');
+        doc.text(diario?String(i+1):MESES_C[+d.tm[i].m.slice(5)-1],x,y+43,{align:'center'});
+      });
+      doc.text('Máximo absoluto anotado: '+num(Math.max(...valores.map(Math.abs))),L,y+50);
+    }
     doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(15);col('ink');doc.text('Detalle de gastos registrados',L,18);
     doc.setFont('helvetica','normal');doc.setFontSize(9);col('ink2');doc.text(movimientos.length+' apuntes · '+periodo,L,25);
     doc.autoTable({startY:31,margin:{left:L,right:L,bottom:13,top:15},head:[['FECHA','CONCEPTO','NOTA','IMPORTE']],body:movimientos.map(g=>[g.fecha.split('-').reverse().join('/'),CAT[g.categoria]?.n||g.categoria,g.nota||'',num(g.importe)]),foot:[['Total','','',num(d.total)]],theme:'striped',styles:{fontSize:8,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:C_.ink},columnStyles:{0:{cellWidth:23},1:{cellWidth:38},3:{cellWidth:29,halign:'right'}}});
+    const repetidas=d.cats.map(({c,v})=>{
+      const meses=new Set(movimientos.filter(g=>g.categoria===c.k).map(g=>mesDe(g.fecha)));
+      return [c.n,meses.size,num(v),num(v/meses.size)];
+    }).filter(row=>row[1]>=3);
+    if(repetidas.length){
+      doc.addPage();doc.setFontSize(16);col('ink');doc.text('Gastos habituales',L,18);
+      doc.setFontSize(9);doc.text('Categorías con gasto en tres o más meses del periodo. Media por mes con apuntes.',L,25);
+      doc.autoTable({startY:32,margin:{left:L,right:L,bottom:15},head:[['CATEGORÍA','MESES','TOTAL','MEDIA']],body:repetidas,headStyles:{fillColor:C_.ink}});
+    }
     const nP = doc.getNumberOfPages();
     for (let k = 1; k <= nP; k++) { doc.setPage(k); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); col('ink2'); doc.text('Gastos Casa · ' + periodo, L, 290); doc.text(`${k} / ${nP}`, R, 290, { align: 'right' }); }
     doc.setProperties({ title: 'Gastos Casa · Informe ' + periodo, author: 'Gastos Casa' });
@@ -1453,7 +1601,28 @@ function pintarBusqueda(y) {
 }
 
 /* ---- hoja para apuntar / corregir ---- */
-function cerrarHoja() { $$('.sheet,.sheet-bg').forEach(e => e.remove()); document.body.style.overflow = ''; }
+let origenHoja=null;
+function cerrarHoja(){
+  if(!document.querySelector('.sheet'))return;
+  $$('.sheet,.sheet-bg').forEach(e=>e.remove());
+  document.body.style.overflow='';
+  if(origenHoja?.isConnected)origenHoja.focus({preventScroll:true});
+  origenHoja=null;
+}
+document.addEventListener('keydown',e=>{
+  const dialogo=document.querySelector('.sheet');
+  if(!dialogo||e.defaultPrevented)return;
+  if(e.key==='Escape'){e.preventDefault();cerrarHoja();return}
+  if(e.key!=='Tab')return;
+  const controles=[...dialogo.querySelectorAll('button,input,textarea,select,a[href],[tabindex]')]
+    .filter(x=>x.tabIndex>=0 && !x.disabled && x.getClientRects().length);
+  if(!controles.length)return;
+  const primero=controles[0],ultimo=controles.at(-1);
+  if(!dialogo.contains(document.activeElement)||document.activeElement===(e.shiftKey?primero:ultimo)){
+    e.preventDefault();(e.shiftKey?ultimo:primero).focus();
+  }
+});
+
 function abrirHoja(o) {
   cerrarHoja();
   const ed = o.editar || null;
@@ -1550,14 +1719,21 @@ function abrirHoja(o) {
     render();
   };
   pinta();
+  origenHoja=document.activeElement;
+  sh.tabIndex=-1;
+  queueMicrotask(()=>{if(sh.isConnected&&!sh.contains(document.activeElement))sh.focus({preventScroll:true})});
   document.body.append(bg, sh); document.body.style.overflow = 'hidden';
-  document.addEventListener('keydown', function esc_(e) { if (e.key === 'Escape') { cerrarHoja(); document.removeEventListener('keydown', esc_); } });
+
   if (!ed && matchMedia('(pointer: fine)').matches) setTimeout(() => sh.querySelector('#fImp')?.focus(), 60);
   else if (!ed) setTimeout(() => sh.querySelector('#fImp')?.focus(), 250);
 }
 
 /* ====================== Excel: la misma plantilla de siempre ====================== */
-function cargarScript(src, glob = 'JSZip') { return new Promise((ok, ko) => { if (window[glob]) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+function cargarScript(src, glob = 'JSZip') { return new Promise((ok, ko) => { if (window[glob]) return ok(); const s = document.createElement('script'); if(src.startsWith('https://cdn.jsdelivr.net/npm/jspdf')){
+    s.crossOrigin='anonymous';
+    s.integrity=src.includes('autotable')?'sha384-A77YsHWitrPuAj8E0AuB033EXzymUxIajnWKPzrrzqFoYYSCEpFennDUjMG2R1L3':'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3';
+  }
+  s.src=src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
 const COLS = 'CDEFGHIJKLMN'.split('');
 const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 const colNum = c => { let n = 0; for (const ch of c) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
@@ -1632,8 +1808,9 @@ async function exportarExcel(y, desde = 1, hasta = 12) {
 
 /* ---- Ajustes ---- */
 function vAjustes() {
+  queueMicrotask(estadoLocal);
   $('#app').innerHTML = `<div class="view" style="max-width:680px">
-    <h2>Ajustes</h2>
+    <h2>Ajustes</h2><section class="edicion"><b>Versión 14 · 18/12/2026</b><p>Distribución del gasto y categorías habituales. Verificación de la copia local y PDF actualizado.</p><output id="estadoLocal"></output></section>
     <section class="panel"><h3>Conexión con Google</h3>
       ${S.error ? `<p style="margin:0;padding:10px 12px;border-radius:10px;background:var(--stamp-soft);color:var(--ink)"><b style="color:var(--stamp)">No se ha podido conectar (${esc(S.error[0])})</b><br>${esc(S.error[1])}</p>` : (S.ultimaSync ? '<p style="margin:0"><span class="sello">Conectado</span></p>' : '')}
       <p class="small muted" style="margin:0">Se configura sola al abrir el enlace de instalación. Solo hace falta tocar esto si cambia.</p>
@@ -1660,7 +1837,20 @@ function vAjustes() {
   $('#aSync').onclick = () => sincronizar(true);
   if(S.cfg&&!S.demo){const rechazos=store.get('rechazados:'+JSON.stringify(S.cfg),[]);if(rechazos.length){const p=document.createElement('section');p.className='panel';const h=document.createElement('h3');h.textContent='Cambios rechazados conservados';const b=document.createElement('button');b.className='btn';b.textContent='Descargar '+rechazos.length+' operaciones';b.onclick=()=>descargarCopia({fecha:hoyISO(),operaciones:rechazos});p.append(h,b);$('#app').append(p);}}
   $('#copiaAhora').onclick=()=>descargarCopia({fecha:hoyISO(),gastos:S.gastos.map(({id,fecha,categoria,importe,nota})=>({id,fecha,categoria,importe,nota}))});
-  $$('[data-copia]').forEach(b=>b.onclick=()=>descargarCopia(store.get('copias.'+S.cfg.url+'.'+S.cfg.k,[])[+b.dataset.copia]));
+  const copias=S.cfg?store.get('copias.'+S.cfg.url+'.'+S.cfg.k,[]):[];
+  $$('[data-copia]').forEach(b=>{
+    const copia=copias[+b.dataset.copia];
+    if(!copia)return;
+    b.onclick=()=>descargarCopia(copia);
+    const ids=new Set(S.gastos.map(x=>String(x.id)));
+    const ausentes=copia.gastos.filter(g=>g.id&&!ids.has(String(g.id)));
+    if(!ausentes.length)return;
+    const revisar=document.createElement('button');
+    revisar.className='btn';revisar.type='button';
+    revisar.textContent='Descargar '+ausentes.length+' ausentes del '+copia.fecha+' para revisar';
+    revisar.onclick=()=>descargarCopia({fecha:copia.fecha+'-ausentes',gastos:ausentes});
+    b.after(revisar);
+  });
   if($('#deshacerBorrado')) $('#deshacerBorrado').onclick=()=>{const g=S.borrado; if(!g||S.gastos.some(x=>x.id===g.id))return; S.borrado=null; encolar({accion:'crear',gasto:{id:'G'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:g.fecha,categoria:g.categoria,importe:g.importe,nota:g.nota}});toast('Recuperación pendiente de sincronizar');render();};
 }
 
@@ -1696,7 +1886,12 @@ function transicion(fn, dir) {
   if (!document.startViewTransition || sinMovimiento() || document.hidden) return fn();
   document.documentElement.dataset.vt = dir || 'fundido';
   const t = document.startViewTransition(fn);
-  t.finished.finally(() => { delete document.documentElement.dataset.vt; });
+  // WebKit rechaza ready si el usuario cambia de pestaña durante la animación.
+  t.ready.catch(e => { if(e.name !== 'AbortError') console.warn(e); });
+  t.finished.then(() => { delete document.documentElement.dataset.vt; }, e => {
+    delete document.documentElement.dataset.vt;
+    if(e.name !== 'AbortError') console.error(e);
+  });
 }
 /* gestos: tirar hacia abajo desde arriba del todo para actualizar, y deslizar de lado para cambiar de mes */
 (function gestos() {
@@ -1751,7 +1946,7 @@ function arrancar() {
     leerConfigDeEnlace();
     S.pend = store.get('pend', []);
     const c = store.get('cache', null);
-    if (c) { S.gastos = c.gastos.map(deFila); S.version = c.version; S.descarga = c.t; }
+    if (Array.isArray(c?.gastos)) { S.gastos = c.gastos.map(deFila); S.version = c.version; S.descarga = c.t; }
     S.pend.forEach(aplicarLocal);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg=>{let aviso=false;const mostrar=()=>{if(aviso||!navigator.serviceWorker.controller)return;aviso=true;const b=document.createElement('button');b.type='button';b.className='btn';b.style.cssText='position:fixed;bottom:90px;right:12px;z-index:9999;max-width:85vw';b.textContent='Nueva versión · Actualizar';b.onclick=()=>{if(S.pend.length){toast('Sincroniza los cambios antes de actualizar');return}if(editando()){toast('Termina la edición antes de actualizar');return}if(window.confirm('¿Recargar la aplicación? Guarda primero cualquier edición abierta.'))location.reload()};document.body.append(b)};navigator.serviceWorker.addEventListener('controllerchange',mostrar);reg.update().catch(()=>{})}).catch(e=>console.warn('Actualización no disponible',e));
   }

@@ -31,3 +31,68 @@ const mockAPI=new Function('fetch',`const S={cfg:{url:'https://script.google.com
  assert.equal((await simulate('online','https://test/other/index.html',false)).ignored,true);
  console.log('Sintaxis, cola parcial, almacenamiento, rechazo, actualización y aislamiento: 17 comprobaciones correctas.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const resolver=new Function('store','api',html.slice(html.indexOf('async function resolverLectura'),html.indexOf('function estadoLocal'))+';return resolverLectura');
+(async()=>{
+ const breve={sinCambios:true,version:'2'};
+ const completa={version:'2',filas:[[1]]};
+ for(const copia of [null,{version:'1',filas:[]},{version:'2'}]){
+   let n=0;
+   const leer=resolver({get:()=>copia},async req=>{assert.equal(req.v,undefined);n++;return completa});
+   const r=await leer(breve,'filas');
+   assert.equal(n,1);assert.equal(r.igual,false);assert.deepEqual(r.datos.filas,[[1]]);
+ }
+ assert.equal((await resolver({get:()=>completa},assert.fail)(breve,'filas')).igual,true);
+ await assert.rejects(resolver({get:()=>null},async()=>breve)(breve,'filas'),/NOJSON/);
+ console.log('Copia ausente, desfasada, incompleta, válida y respuesta inválida verificadas');
+})().catch(e=>{console.error(e);process.exitCode=1});
+const gsReal=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8');
+const servidor=new Function(gsReal+';return {fechaReal_,aFila_}')();
+assert.equal(servidor.fechaReal_('2028-02-29'),true);
+assert.equal(servidor.fechaReal_('2027-02-29'),false);
+assert.equal(servidor.fechaReal_('2027-13-01'),false);
+assert.ok(servidor.aFila_({id:'=1+2'}).includes("'=1+2"));
+console.log('Fechas y texto literal verificados.');
+const simularPost=new Function('LockService',gsReal+`
+ let lecturas=0;
+ comprobarClave_=k=>{if(k!=='demo')throw Error('CLAVE')};
+ responder_=fn=>fn();
+ version_=()=>'v1';
+ datos_=()=>{lecturas++;return {filas:[]}};
+ return [p=>doPost({postData:{contents:JSON.stringify({k:'demo',lectura:true,ops:[],...p})}}),()=>lecturas];
+`);
+let liberados=0;
+const [post,lecturas]=simularPost({getScriptLock:()=>({tryLock:()=>true,releaseLock(){liberados++}})});
+assert.throws(()=>post({k:''}),/CLAVE/);
+assert.throws(()=>post({ops:[{}]}),/incompatible/);
+assert.equal(post({v:'v1'}).sinCambios,true);
+assert.equal(lecturas(),0);
+assert.deepEqual(post({v:'anterior'}).filas,[]);
+assert.equal(lecturas(),1);
+assert.equal(liberados,3);
+console.log('POST autenticado, lectura abreviada y liberación de bloqueo verificadas.');
+
+const conflictos=new Function(gsReal+';return conflictos_')();
+const previo=['A','2026-03-01','Prueba',12,'','S1'];
+const borrar={accion:'borrar',id:'A',anterior:previo};
+const extra={accion:'crear',mov:{id:'B',sobre:'S1'}};
+assert.equal(conflictos([borrar],()=>[previo]).size,0);
+assert.equal(conflictos([borrar],()=>[]).size,0);
+assert.equal(conflictos([borrar,extra],()=>[['A','2026-03-02']]).size,1);
+assert.equal(conflictos([{accion:'editar'}],assert.fail).size,0);
+console.log('Conflicto, borrado repetido y cliente anterior verificados.');
+
+// Sólo se retira la caché antigua de esta aplicación.
+(async()=>{
+ const handlers={},borradas=[];
+ const prefijo='gastoscasa-';
+ const anterior=prefijo+'anterior';
+ const cacheActual=sw.match(/const CACHE='([^']+)'/)[1];
+ const self={clients:{claim(){}},addEventListener:(k,fn)=>handlers[k]=fn};
+ new Function('self','caches',sw)(self,{keys:async()=>[anterior,cacheActual,'otra-app-v1'],delete:async k=>borradas.push(k)});
+ let activacion;
+ handlers.activate({waitUntil:p=>activacion=p});
+ await activacion;
+ assert.deepEqual(borradas,[anterior]);
+ console.log('Activación de caché aislada verificada.');
+})().catch(e=>{console.error(e);process.exitCode=1});
