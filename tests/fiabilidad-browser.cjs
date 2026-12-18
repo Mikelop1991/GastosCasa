@@ -9,6 +9,23 @@ async function check(browser,base,mobile){
  window.GASTOS_DEMO=[['G1',f,'COMPRA',12.5,'Prueba'],['G2',g,'IBERDROLA',55.25,'Recibo ficticio']];
  });
  await page.goto(base);await page.locator('#app .view').first().waitFor();
+ if(mobile){
+   for(const [width,height] of [[320,568],[375,667],[430,932],[844,390],[390,844]]){
+     await page.setViewportSize({width,height});
+     for(const y of [0,10000,0]){
+       await page.evaluate(y=>window.scrollTo({top:y,behavior:'instant'}),y);
+       await page.waitForTimeout(90);
+       await page.evaluate(()=>{
+         const nav=document.querySelector('nav.tabs'),box=nav.getBoundingClientRect();
+         const home=nav.querySelector('button[data-tab]'),icon=home.querySelector('svg').getBoundingClientRect();
+         if(Math.abs(box.bottom-innerHeight)>1||box.left!==0||Math.abs(box.right-innerWidth)>1||document.documentElement.scrollWidth>innerWidth) throw Error('Barra o ancho incorrecto '+innerWidth+' '+box.bottom+'/'+innerHeight);
+         if(!home.innerText.includes('Inicio')||icon.width<20||icon.top<box.top||!home.contains(document.elementFromPoint(icon.x+10,icon.y+10)))throw Error('Inicio inaccesible');
+         for(const btn of nav.querySelectorAll('button[data-tab]'))if(btn.clientHeight<44||btn.scrollWidth>btn.clientWidth+1||btn.scrollHeight>btn.clientHeight+1)throw Error('Botón recortado '+btn.innerText+' '+innerWidth);
+       });
+     }
+   }
+   console.log('Barra inferior e Inicio verificados en cinco tamaños');
+ }
  await page.locator('.pulso').waitFor();
  assert.equal(await page.evaluate(()=>{
    const lista=()=>S.gastos;
