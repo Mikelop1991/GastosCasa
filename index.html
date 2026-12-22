@@ -1662,20 +1662,19 @@ async function informePdf(desde, hasta) {
     window.__gcAutotable = true;
     const d = datosInforme(desde, hasta), ico = await iconoPng();
     const doc = new window.jspdf.jsPDF({ compress:true, unit: 'mm', format: 'a4', orientation: 'portrait' });
-    const C_ = { ink: [18, 58, 51], ink2: [74, 100, 93], rule: [205, 222, 213], paper: [232, 240, 235], band: [18, 58, 51], a: [19, 134, 106], b: [167, 128, 44], otros: [185, 203, 195], up: [179, 38, 47], down: [19, 134, 106], gold: [167, 128, 44] };
+    const C_ = { ink: [38, 35, 65], ink2: [98, 95, 120], rule: [231, 228, 242], paper: [237, 232, 255], band: [41, 33, 73], a: [90, 61, 186], b: [179, 91, 20], otros: [174, 160, 236], up: [175, 57, 55], down: [18, 97, 68], gold: [174, 160, 236] };
     const L = 14, W = 182, R = L + W, num = v => eur(v) + ' €', col = k => doc.setTextColor(...C_[k]);
     const periodo = d.desde === d.hasta ? nombreMesL(d.desde) : `de ${nombreMesL(d.desde)} a ${nombreMesL(d.hasta)}`;
     const cambio = (v, ant) => ant ? (v - ant) / ant * 100 : null;
     const pctTxt = p => p === null ? '—' : (p > 0 ? '+' : p < 0 ? '-' : '') + Math.abs(Math.round(p)) + ' %';
     // cabecera
-    doc.setFillColor(...C_.band); doc.rect(0, 0, 210, 30, 'F');
-    doc.setFillColor(...C_.gold); for (let x = 0; x < 210; x += 5) doc.rect(x, 30, 3.4, 1, 'F');
-    if (ico) doc.addImage(ico, 'PNG', L, 6, 18, 18);
-    doc.setTextColor(234, 244, 239); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('Gastos Casa', L + 23, 14);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.text('Informe de gastos · ' + periodo, L + 23, 21);
+    doc.setFillColor(...C_.band); doc.roundedRect(L - 4, 4, W + 8, 29, 6, 6, 'F');
+    if (ico) doc.addImage(ico, 'PNG', L, 9.5, 18, 18);
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('Gastos Casa', L + 23, 17);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.text('Informe de gastos · ' + periodo, L + 23, 25);
     const hoy = new Date(); doc.setFontSize(7.5);
-    doc.text(`Hecho el ${hoy.getDate()} de ${MESES_L[hoy.getMonth()]} de ${hoy.getFullYear()}`, R, 12, { align: 'right' });
-    if (d.hastaHoy) doc.text('Datos hasta ese día', R, 16, { align: 'right' });
+    doc.text(`Hecho el ${hoy.getDate()} de ${MESES_L[hoy.getMonth()]} de ${hoy.getFullYear()}`, R - 2, 15, { align: 'right' });
+    if (d.hastaHoy) doc.text('Datos hasta ese día', R - 2, 19, { align: 'right' });
     // cifras
     const kw = (W - 9) / 4;
     const tarjetas = [['Total del periodo', num(d.total)], ['Media al mes', d.nConGasto ? num(d.media) : '—'], ['Mes más caro', d.mx ? `${MESES_L[+d.mx.m.slice(5) - 1][0].toUpperCase() + MESES_L[+d.mx.m.slice(5) - 1].slice(1)}${d.varios ? ' ' + d.mx.m.slice(0, 4) : ''}` : '—', d.mx ? num(d.mx.v) : ''], ['Lo que más se lleva', d.cats[0] ? d.cats[0].c.n : '—', d.cats[0] ? `${num(d.cats[0].v)} · ${Math.round(d.cats[0].v / d.total * 100)} %` : '']];
@@ -1778,7 +1777,7 @@ async function informePdf(desde, hasta) {
     }
     doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(15);col('ink');doc.text('Detalle de gastos registrados',L,18);
     doc.setFont('helvetica','normal');doc.setFontSize(9);col('ink2');doc.text(movimientos.length+' apuntes · '+periodo,L,25);
-    doc.autoTable({startY:31,margin:{left:L,right:L,bottom:13,top:15},head:[['FECHA','CONCEPTO','NOTA','IMPORTE']],body:movimientos.map(g=>[g.fecha.split('-').reverse().join('/'),CAT[g.categoria]?.n||g.categoria,g.nota||'',num(g.importe)]),foot:[['Total','','',num(d.total)]],theme:'striped',styles:{fontSize:8,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:C_.ink},columnStyles:{0:{cellWidth:23},1:{cellWidth:38},3:{cellWidth:29,halign:'right'}}});
+    doc.autoTable({startY:31,margin:{left:L,right:L,bottom:13,top:15},head:[['FECHA','CONCEPTO','NOTA','IMPORTE']],body:movimientos.map(g=>[g.fecha.split('-').reverse().join('/'),CAT[g.categoria]?.n||g.categoria,g.nota||'',num(g.importe)]),foot:[['Total','','',num(d.total)]],theme:'striped',styles:{fontSize:8,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:C_.band},alternateRowStyles:{fillColor:[245,244,251]},columnStyles:{0:{cellWidth:23},1:{cellWidth:38},3:{cellWidth:29,halign:'right'}}});
     const repetidas=d.cats.map(({c,v})=>{
       const meses=new Set(movimientos.filter(g=>g.categoria===c.k).map(g=>mesDe(g.fecha)));
       return [c.n,meses.size,num(v),num(v/meses.size)];
@@ -1786,7 +1785,7 @@ async function informePdf(desde, hasta) {
     if(repetidas.length){
       doc.addPage();doc.setFontSize(16);col('ink');doc.text('Gastos habituales',L,18);
       doc.setFontSize(9);doc.text('Categorías con gasto en tres o más meses del periodo. Media por mes con apuntes.',L,25);
-      doc.autoTable({startY:32,margin:{left:L,right:L,bottom:15},head:[['CATEGORÍA','MESES','TOTAL','MEDIA']],body:repetidas,headStyles:{fillColor:C_.ink}});
+      doc.autoTable({startY:32,margin:{left:L,right:L,bottom:15},head:[['CATEGORÍA','MESES','TOTAL','MEDIA']],body:repetidas,headStyles:{fillColor:C_.band}});
     }
     const nP = doc.getNumberOfPages();
     for (let k = 1; k <= nP; k++) { doc.setPage(k); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); col('ink2'); doc.text('Gastos Casa · ' + periodo, L, 290); doc.text(`${k} / ${nP}`, R, 290, { align: 'right' }); }
@@ -2101,7 +2100,7 @@ function vAjustes() {
   queueMicrotask(estadoLocal);
   queueMicrotask(panelTema);
   $('#app').innerHTML = `<div class="view" style="max-width:680px">
-    <h2>Ajustes</h2><section class="edicion"><b>Versión 14 · 18/12/2026 · Diseño renovado</b><p>Distribución del gasto y categorías habituales. Verificación de la copia local y PDF actualizado.</p><output id="estadoLocal"></output></section>
+    <h2>Ajustes</h2><section class="edicion"><b>Versión 14 · visual 4 · 22/12/2026</b><p>Distribución del gasto y categorías habituales. Verificación de la copia local y PDF actualizado.</p><output id="estadoLocal"></output></section>
     <section class="panel"><h3>Conexión con Google</h3>
       ${S.error ? `<p style="margin:0;padding:10px 12px;border-radius:10px;background:var(--stamp-soft);color:var(--ink)"><b style="color:var(--stamp)">No se ha podido conectar (${esc(S.error[0])})</b><br>${esc(S.error[1])}</p>` : (S.ultimaSync ? '<p style="margin:0"><span class="sello">Conectado</span></p>' : '')}
       <p class="small muted" style="margin:0">Se configura sola al abrir el enlace de instalación. Solo hace falta tocar esto si cambia.</p>
